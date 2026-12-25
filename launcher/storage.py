@@ -1,0 +1,45 @@
+import json
+import os
+from pathlib import Path
+
+from launcher.models import Game
+
+FORMAT_VERSION = 1
+
+class LibraryError(Exception):
+    """La libreria non può essere letta o salvata."""
+
+def load_games(path: Path) -> list[Game]:
+    """Lettura del file"""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    except(OSError, UnicodeDecodeError) as error:
+        raise LibraryError(f"Impossibile leggere {path}: {error}") from error
+
+    try:
+        data = json.loads(text)
+        if data["version"] != FORMAT_VERSION:
+            raise ValueError(f"versione non supportata: {data['version']}")
+        return [Game.from_dict(item) for item in data["games"]]
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise LibraryError(
+            f"Il file {path} non è una libreria valida: {error}"
+        ) from error
+
+def save_games(path: Path, games: list[Game]) -> None:
+    """Salva i giochi senza rischiare di lasciare un file scritto a metà."""
+    data = {
+        "version" : FORMAT_VERSION,
+        "games" : [game.to_dict() for game in games]
+    }
+    temporary = path.with_name(path.name + ".tmp") # creazione del file temporaneo
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True) # crea la cartella che deve contenere il file, se non esiste già
+        temporary.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        os.replace(temporary,path)  # quando il file temporaneo è stato scritto correttamente, viene utilizzato per sostituire il file originale
+    except OSError as error:
+        raise LibraryError(f"Impossibile salvare {path}: {error}") from error
