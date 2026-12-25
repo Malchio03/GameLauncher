@@ -1,0 +1,55 @@
+"""Il sistema operativo è simulato: questi test non avviano nessun programma."""
+
+import os
+import subprocess
+
+import pytest
+
+from launcher import platforms
+from launcher.platforms import LaunchError, launch_game
+
+
+@pytest.fixture
+def executable(tmp_path):
+    path = tmp_path / "Il mio gioco.exe"
+    path.touch()
+    return path
+
+
+def test_missing_file_is_reported(tmp_path):
+    with pytest.raises(LaunchError, match="File non trovato"):
+        launch_game(str(tmp_path / "sparito.exe"))
+
+
+def test_windows_starts_the_game_in_its_own_folder(executable, monkeypatch):
+    calls = []
+    monkeypatch.setattr(platforms.sys, "platform", "win32")
+    monkeypatch.setattr(
+        os, "startfile", lambda path, cwd: calls.append((path, cwd)), raising=False
+    )
+
+    launch_game(str(executable))
+
+    assert calls == [(executable, executable.parent)]
+
+
+def test_windows_error_becomes_a_launch_error(executable, monkeypatch):
+    def refuse(path, cwd):
+        raise OSError("operazione annullata dall'utente")
+
+    monkeypatch.setattr(platforms.sys, "platform", "win32")
+    monkeypatch.setattr(os, "startfile", refuse, raising=False)
+
+    with pytest.raises(LaunchError, match="annullata"):
+        launch_game(str(executable))
+
+
+def test_macos_error_message_is_shown(executable, monkeypatch):
+    def fail(command, **kwargs):
+        raise subprocess.CalledProcessError(1, command, stderr="nessuna app adatta\n")
+
+    monkeypatch.setattr(platforms.sys, "platform", "darwin")
+    monkeypatch.setattr(subprocess, "run", fail)
+
+    with pytest.raises(LaunchError, match="nessuna app adatta"):
+        launch_game(str(executable))
