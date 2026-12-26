@@ -93,6 +93,9 @@ class Intro(QWidget):
         self.hide()
         self.finished.emit()
 
+    def stars(self) -> list[Star]:
+        return list(self._stars)
+
     # --- disegno ---------------------------------------------------------
     # Tutto dipende solo da _progress: nessuno stato da tenere allineato.
 
