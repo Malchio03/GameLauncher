@@ -2,11 +2,7 @@
 
 **[Italiano](#italiano)** · **[English](#english)**
 
-![Il carosello dei giochi / The game carousel](docs/screenshot.png)
-
-<!-- GIF: salvala come docs/demo.gif, poi elimina questa riga e la riga di chiusura qui sotto.
-![Demo](docs/demo.gif)
--->
+![Demo: animazione iniziale, carosello e ricerca / opening animation, carousel and search](docs/demo.gif)
 
 ---
 
@@ -18,11 +14,9 @@ Un launcher semplice, in stile console, che raccoglie tutti i giochi del PC in u
 
 Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per giocare dovevo prima ricordarmi dove fosse ogni gioco. Con Game Launcher apro un solo programma, scorro le copertine e gioco.
 
-<!-- PRIMA E DOPO: salva docs/prima.png e docs/dopo.png, poi elimina questa riga e la riga di chiusura qui sotto.
 | Prima | Dopo |
 |---|---|
-| ![La cartella GAMES](docs/prima.png) | ![Game Launcher](docs/dopo.png) |
--->
+| ![La cartella con i collegamenti ai giochi](docs/prima.jpg) | ![Game Launcher](docs/dopo.jpg) |
 
 ### Funzioni
 
@@ -36,7 +30,7 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 
 ### Stato del progetto
 
-È sviluppato su macOS e pensato per Windows. A ogni modifica del codice, GitHub esegue i test su Windows e crea l'`.exe`. La prova con giochi veri su un PC Windows è ancora da fare.
+È sviluppato su macOS e pensato per Windows. A ogni modifica del codice, GitHub esegue i test su Windows e crea l'`.exe`. È stato provato su un PC Windows con una libreria di giochi veri.
 
 ### Installazione
 
@@ -124,11 +118,9 @@ A simple, console-style launcher that keeps all your PC games in one place.
 
 My desktop was full of `.exe` files, and my games were split between Steam and Epic Games. Before playing, I had to remember where each game was. With Game Launcher I open one program, browse the covers and play.
 
-<!-- BEFORE AND AFTER: save docs/prima.png and docs/dopo.png, then delete this line and the closing line below.
 | Before | After |
 |---|---|
-| ![The GAMES folder](docs/prima.png) | ![Game Launcher](docs/dopo.png) |
--->
+| ![The folder of game shortcuts](docs/prima.jpg) | ![Game Launcher](docs/dopo.jpg) |
 
 ### Features
 
@@ -142,7 +134,7 @@ The interface is in Italian only for now.
 
 ### Project status
 
-It is developed on macOS and designed for Windows. On every code change, GitHub runs the tests on Windows and builds the `.exe`. It still has to be tried with real games on a Windows PC.
+It is developed on macOS and designed for Windows. On every code change, GitHub runs the tests on Windows and builds the `.exe`. It has been tried on a Windows PC with a library of real games.
 
 ### Installation
 
@@ -226,6 +218,6 @@ I made this project to learn, with the help of Claude Opus 5.6.
 
 [MIT](LICENSE). PySide6 (Qt): LGPL. Font [Geist](https://github.com/vercel/geist-font): [SIL Open Font License 1.1](launcher/assets/fonts/OFL.txt).
 
-Le copertine appartengono ai rispettivi proprietari e non sono incluse in questo repository. Progetto non affiliato a Valve, Epic Games o Sony.
+Le copertine appartengono ai rispettivi proprietari: compaiono solo nelle immagini dimostrative e non sono distribuite con il programma. Progetto non affiliato a Valve, Epic Games o Sony.
 
-Covers belong to their respective owners and are not included in this repository. Not affiliated with Valve, Epic Games or Sony.
+Covers belong to their respective owners: they appear only in the demo images and are not distributed with the program. Not affiliated with Valve, Epic Games or Sony.
