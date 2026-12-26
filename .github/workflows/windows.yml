@@ -1,0 +1,53 @@
+# Prova il launcher su Windows e crea il programma pronto da usare.
+# Il risultato si scarica dalla pagina dell'esecuzione, alla voce "Artifacts".
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch: # permette di avviarlo a mano dalla scheda Actions
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Installa le dipendenze
+        run: python -m pip install -r requirements-dev.txt "pyinstaller>=6,<7"
+
+      - name: Esegui i test
+        run: python -m pytest
+
+      - name: Crea il programma
+        run: >
+          python -m PyInstaller --noconfirm --windowed --name GameLauncher
+          --add-data "launcher/assets:launcher/assets"
+          launcher/__main__.py
+
+      - name: Controlla che si avvii
+        run: |
+          $app = Start-Process dist\GameLauncher\GameLauncher.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "Il programma si è chiuso da solo" }
+          Stop-Process -Id $app.Id
+
+      - name: Aggiungi la licenza
+        run: Copy-Item LICENSE dist\GameLauncher\
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: GameLauncher-windows
+          path: dist
+          if-no-files-found: error

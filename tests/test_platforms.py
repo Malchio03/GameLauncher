@@ -1,7 +1,10 @@
-"""Il sistema operativo è simulato: questi test non avviano nessun programma."""
+"""Il sistema operativo è simulato, tranne nell'ultimo test, che gira solo su Windows."""
 
 import os
 import subprocess
+import sys
+import time
+from pathlib import Path
 
 import pytest
 
@@ -53,3 +56,20 @@ def test_macos_error_message_is_shown(executable, monkeypatch):
 
     with pytest.raises(LaunchError, match="nessuna app adatta"):
         launch_game(str(executable))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="serve Windows")
+def test_windows_really_starts_a_program(tmp_path):
+    folder = tmp_path / "Il mio gioco"
+    folder.mkdir()
+    program = folder / "gioco.bat"
+    # "cd" scrive la cartella di lavoro: deve essere quella del gioco.
+    program.write_text("@echo off\ncd > partito.tmp\nmove partito.tmp partito.txt\nexit\n")
+
+    launch_game(str(program))
+
+    result = folder / "partito.txt"
+    deadline = time.monotonic() + 15
+    while not result.exists() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert Path(result.read_text().strip()).samefile(folder)
