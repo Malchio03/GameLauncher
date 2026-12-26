@@ -3,7 +3,7 @@ from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPixmap, QTr
 
 from launcher.models import Game
 
-COVER_SIZE = QSIZE(600, 900)
+COVER_SIZE = QSize(600, 900)
 REFLECTION_GAP = 8
 REFLECTION_HEIGHT = 380
 
