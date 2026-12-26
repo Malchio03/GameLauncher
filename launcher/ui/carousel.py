@@ -9,18 +9,22 @@ from PySide6.QtCore import (
     QRect,
     QRectF,
     Qt,
+    QTimer,
     QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QPainter, QPixmap, QTransform
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap, QTransform
 from PySide6.QtWidgets import QWidget
 
 from launcher.models import Game
 from launcher.ui.covers import COVER_SIZE, cover_with_reflection
+from launcher.ui.intro import Star
+from launcher.ui.stars import paint_stars
 
 SIDE_ANGLE = 48  # gradi di rotazione delle copertine laterali
 SIDE_SCALE = 0.78
 MAX_CACHED_COVERS = 40
+STARS_INTERVAL_MS = 33  # circa 30 fotogrammi al secondo
 
 
 class Carousel(QWidget):
@@ -42,6 +46,16 @@ class Carousel(QWidget):
         self._cache: dict[Game, QPixmap] = {}
         # Copertine laterali già inclinate: (gioco, lato) -> immagine.
         self._turned_cache: dict[tuple[Game, float], QPixmap] = {}
+
+        # Copertine e testo già disegnati: le stelle si muovono di continuo, il
+        # resto no. None significa "da ridisegnare".
+        self._scene: QPixmap | None = None
+        self._covers_outline = QPainterPath()
+        self._stars: list[Star] = []
+        self._stars_seconds = 0.0
+        self._stars_timer = QTimer(self)
+        self._stars_timer.setInterval(STARS_INTERVAL_MS)
+        self._stars_timer.timeout.connect(self._move_stars)
 
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(280)
@@ -71,7 +85,7 @@ class Carousel(QWidget):
     def set_notes(self, notes: dict[str, str]) -> None:
         """Messaggi da mostrare sotto il titolo, per id del gioco."""
         self._notes = dict(notes)
-        self.update()
+        self._redraw_scene()
 
     def select(self, index: int) -> None:
         index = max(0, min(index, len(self._games) - 1))
@@ -94,11 +108,29 @@ class Carousel(QWidget):
 
     def _set_position(self, position: float) -> None:
         self._position = position
-        self.update()
+        self._redraw_scene()
 
     def _announce(self) -> None:
         game = self.current_game()
         self.setAccessibleName(game.name if game else self._empty_message)
+
+    # --- stelle ----------------------------------------------------------
+
+    def set_stars(self, stars: list[Star]) -> None:
+        """Mostra le stelle, ferme finché non si chiama float_stars()."""
+        self._stars = list(stars)
+        self._stars_seconds = 0.0
+        self.update()
+
+    def float_stars(self) -> None:
+        self._stars_timer.start()
+
+    def _move_stars(self) -> None:
+        # Mentre si gioca la finestra non è attiva: le stelle si fermano, per non
+        # togliere risorse al gioco, e poi riprendono da dove erano.
+        if self.isActiveWindow():
+            self._stars_seconds += STARS_INTERVAL_MS / 1000
+            self.update()
 
     # --- geometria -------------------------------------------------------
 
@@ -144,7 +176,27 @@ class Carousel(QWidget):
     # --- disegno ---------------------------------------------------------
 
     def paintEvent(self, event) -> None:
+        ratio = self.devicePixelRatioF()
+        if self._scene is None or self._scene.devicePixelRatio() != ratio:
+            self._scene = QPixmap(self.size() * ratio)
+            self._scene.setDevicePixelRatio(ratio)
+            scene_painter = QPainter(self._scene)
+            self._paint_scene(scene_painter)
+            scene_painter.end()
+
         painter = QPainter(self)
+        painter.drawPixmap(0, 0, self._scene)
+        paint_stars(
+            painter, self._stars, self._stars_seconds, self.size(), self._covers_outline
+        )
+
+    def _redraw_scene(self) -> None:
+        self._scene = None
+        self.update()
+
+    def _paint_scene(self, painter: QPainter) -> None:
+        self._covers_outline = QPainterPath()
+        self._covers_outline.setFillRule(Qt.FillRule.WindingFill)
         painter.fillRect(self.rect(), Qt.GlobalColor.black)
         if not self._games:
             painter.setPen(QColor("#9a9a9a"))
@@ -160,6 +212,7 @@ class Carousel(QWidget):
             game = self._games[index]
             offset = index - self._position
             transform = self._transform(index)
+            self._covers_outline.addPolygon(transform.mapToPolygon(_cover_rect()))
             area = _image_rect(self._pixmap(game))
             if abs(offset) >= 1:
                 side = math.copysign(1.0, offset)
@@ -236,6 +289,7 @@ class Carousel(QWidget):
 
     def resizeEvent(self, event) -> None:
         self._turned_cache.clear()  # dipendono dalla dimensione della finestra
+        self._scene = None
         super().resizeEvent(event)
 
     def _forget_far_covers(self, visible: list[int]) -> None:
