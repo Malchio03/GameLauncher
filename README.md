@@ -36,9 +36,8 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 
 **Windows, senza installare Python**
 
-1. Accedi a GitHub e apri l'ultima esecuzione riuscita nella [pagina delle build](https://github.com/Malchio03/GameLauncher/actions/workflows/windows.yml).
-2. In fondo, sotto *Artifacts*, scarica `GameLauncher-windows`.
-3. Estrai **tutta** la cartella e apri `GameLauncher.exe`, che ha bisogno dei file accanto.
+1. Scarica [GameLauncher-windows.zip](https://github.com/Malchio03/GameLauncher/releases/latest/download/GameLauncher-windows.zip).
+2. Estrai **tutta** la cartella e apri `GameLauncher.exe`, che ha bisogno dei file accanto.
 
 L'`.exe` non ha una firma digitale: se Windows mostra un avviso, scegli *Ulteriori informazioni → Esegui comunque*.
 
@@ -140,9 +139,8 @@ It is developed on macOS and designed for Windows. On every code change, GitHub 
 
 **Windows, without installing Python**
 
-1. Sign in to GitHub and open the latest successful run on the [builds page](https://github.com/Malchio03/GameLauncher/actions/workflows/windows.yml).
-2. At the bottom, under *Artifacts*, download `GameLauncher-windows`.
-3. Extract the **whole** folder and open `GameLauncher.exe`, which needs the files next to it.
+1. Download [GameLauncher-windows.zip](https://github.com/Malchio03/GameLauncher/releases/latest/download/GameLauncher-windows.zip).
+2. Extract the **whole** folder and open `GameLauncher.exe`, which needs the files next to it.
 
 The `.exe` is not digitally signed: if Windows shows a warning, choose *More info → Run anyway*.
 
