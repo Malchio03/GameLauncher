@@ -36,13 +36,23 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 
 ### Stato del progetto
 
-È sviluppato su macOS ed è pensato per Windows, dove **non è ancora stato provato**. Non c'è ancora un `.exe`: per ora si avvia con Python.
+È sviluppato su macOS e pensato per Windows. A ogni modifica del codice, GitHub esegue i test su Windows e crea l'`.exe`. La prova con giochi veri su un PC Windows è ancora da fare.
 
 ### Installazione
 
+**Windows, senza installare Python**
+
+1. Accedi a GitHub e apri l'ultima esecuzione riuscita nella [pagina delle build](https://github.com/Malchio03/GameLauncher/actions/workflows/windows.yml).
+2. In fondo, sotto *Artifacts*, scarica `GameLauncher-windows`.
+3. Estrai **tutta** la cartella e apri `GameLauncher.exe`, che ha bisogno dei file accanto.
+
+L'`.exe` non ha una firma digitale: se Windows mostra un avviso, scegli *Ulteriori informazioni → Esegui comunque*.
+
+**Dal codice sorgente**
+
 Serve [Python](https://www.python.org/downloads/) 3.11 o successivo.
 
-**Windows**
+Windows:
 
 ```powershell
 git clone https://github.com/Malchio03/GameLauncher.git
@@ -52,7 +62,7 @@ py -m venv .venv
 .venv\Scripts\python -m launcher
 ```
 
-**macOS**
+macOS:
 
 ```bash
 git clone https://github.com/Malchio03/GameLauncher.git
@@ -132,13 +142,23 @@ The interface is in Italian only for now.
 
 ### Project status
 
-It is developed on macOS and designed for Windows, where it **has not been tested yet**. There is no `.exe` yet: for now it runs with Python.
+It is developed on macOS and designed for Windows. On every code change, GitHub runs the tests on Windows and builds the `.exe`. It still has to be tried with real games on a Windows PC.
 
 ### Installation
 
+**Windows, without installing Python**
+
+1. Sign in to GitHub and open the latest successful run on the [builds page](https://github.com/Malchio03/GameLauncher/actions/workflows/windows.yml).
+2. At the bottom, under *Artifacts*, download `GameLauncher-windows`.
+3. Extract the **whole** folder and open `GameLauncher.exe`, which needs the files next to it.
+
+The `.exe` is not digitally signed: if Windows shows a warning, choose *More info → Run anyway*.
+
+**From source**
+
 You need [Python](https://www.python.org/downloads/) 3.11 or later.
 
-**Windows**
+Windows:
 
 ```powershell
 git clone https://github.com/Malchio03/GameLauncher.git
@@ -148,7 +168,7 @@ py -m venv .venv
 .venv\Scripts\python -m launcher
 ```
 
-**macOS**
+macOS:
 
 ```bash
 git clone https://github.com/Malchio03/GameLauncher.git
