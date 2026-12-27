@@ -1,8 +1,12 @@
-"""Icone disegnate dal programma: il font non le contiene tutte."""
+"""L'icona del programma e quelle disegnate, che il font non contiene."""
+
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
+# Da qui e non da __main__.py: nel programma per Windows quel file viene spostato.
+APP_ICON = Path(__file__).parent.parent / "assets" / "icon.ico"
 SIZE = 72  # più grande di come si vede, così resta nitida su ogni schermo
 
 

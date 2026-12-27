@@ -42,6 +42,11 @@ jobs:
           $app = Start-Process dist\GameLauncher\GameLauncher.exe -PassThru
           Start-Sleep -Seconds 10
           if ($app.HasExited) { throw "Il programma si è chiuso da solo" }
+          # L'icona nella barra delle applicazioni è quella che la finestra dichiara.
+          Add-Type -Namespace Win -Name Api -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr size, IntPtr unused);'
+          $app.Refresh()
+          $icon = [Win.Api]::SendMessage($app.MainWindowHandle, 0x7F, [IntPtr]1, [IntPtr]0)
+          if ($icon -eq [IntPtr]::Zero) { throw "La finestra non ha un'icona" }
           Stop-Process -Id $app.Id
 
       - name: Aggiungi la licenza
