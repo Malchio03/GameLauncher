@@ -68,7 +68,7 @@ _ENGLISH = {
     "Impossibile salvare le impostazioni in {path}": "Could not save the settings to {path}",
     # copertine
     "Ricerca della copertina…": "Looking for the cover…",
-    "Copertina non scaricata: controlla la connessione": "Cover not downloaded: check your connection",
+    "controlla la connessione": "check your connection",
     "Copertina non scaricata: {error}": "Cover not downloaded: {error}",
     "Copertina non salvata: {error}": "Cover not saved: {error}",
     "Copertina non trovata: controlla il nome o scegli un'immagine": "Cover not found: check the name or choose an image",
@@ -85,6 +85,7 @@ _ENGLISH = {
     "il campo '{label}' deve essere un testo non vuoto": "the '{label}' field must be non-empty text",
     "il campo 'cover' deve essere un testo o nullo": "the 'cover' field must be text or null",
     "il campo 'categories' deve essere un elenco di testi": "the 'categories' field must be a list of texts",
+    "il campo 'genres_added' deve essere vero o falso": "the 'genres_added' field must be true or false",
     "il campo 'favorite' deve essere vero o falso": "the 'favorite' field must be true or false",
 }
 
@@ -102,6 +103,10 @@ def set_language(choice: str) -> None:
     """Accetta "it", "en" o AUTOMATIC, che segue la lingua del sistema."""
     global _language
     _language = choice if choice in LANGUAGES else _system_language()
+
+
+def current_language() -> str:
+    return _language
 
 
 def _system_language() -> str:

@@ -11,16 +11,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from launcher.i18n import tr
-from launcher.models import Game
+from launcher.models import Game, unique_categories
 
 def split_categories(text: str) -> tuple[str, ...]:
     """Da "Horror, da finire, horror" a ("Horror", "da finire")."""
-    unique: dict[str, str] = {}
-    for part in text.split(","):
-        category = part.strip()
-        if category:
-            unique.setdefault(category.casefold(), category)
-    return tuple(unique.values())
+    return unique_categories(text.split(","))
 
 
 class GameDialog(QDialog):

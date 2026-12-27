@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from PySide6.QtCore import QObject, QSettings, Qt, Signal
 from PySide6.QtTest import QTest
@@ -26,6 +28,17 @@ class FakeFetcher(QObject):
     def __init__(self, covers_dir):
         super().__init__()
         self.covers_dir = covers_dir
+        self.requested = []
+
+    def request(self, game):
+        self.requested.append(game)
+
+
+class FakeGenres(QObject):
+    found = Signal(object, object)
+
+    def __init__(self):
+        super().__init__()
         self.requested = []
 
     def request(self, game):
@@ -419,3 +432,36 @@ def test_cover_arrives_after_marking_the_game_as_favorite(library, fetcher, sett
 
     saved = load_games(library)[0]
     assert (saved.favorite, saved.cover) == (True, "/scaricate/1.jpg")
+
+
+def test_genres_are_added_once_and_never_come_back(library, fetcher, settings, monkeypatch):
+    genres = FakeGenres()
+    window = MainWindow(library, fetcher, settings, genre_fetcher=genres)
+    assert genres.requested == [DOOM, CELESTE]
+    window._replace_game(replace(DOOM, categories=("azione", "Da finire"), favorite=True))
+
+    genres.found.emit(DOOM, ("Azione", "Indie"))
+
+    saved = load_games(library)[0]
+    assert saved.categories == ("azione", "Da finire", "Indie")
+    assert saved.favorite
+
+    monkeypatch.setattr(main_window, "GameDialog", fake_dialog(replace(saved, categories=())))
+    window._edit_game(saved)
+    assert load_games(library)[0].categories == ()
+    again = FakeGenres()
+    MainWindow(library, fetcher, settings, genre_fetcher=again)
+    assert again.requested == [CELESTE]
+
+
+def test_genres_of_a_game_that_changed_are_ignored(library, fetcher, settings, monkeypatch):
+    genres = FakeGenres()
+    window = MainWindow(library, fetcher, settings, genre_fetcher=genres)
+    monkeypatch.setattr(main_window, "GameDialog", fake_dialog(replace(DOOM, name="Quake")))
+    window._edit_game(DOOM)
+
+    genres.found.emit(DOOM, ("Azione",))
+    assert load_games(library)[0].categories == ()
+
+    genres.found.emit(genres.requested[-1], ("Sparatutto",))
+    assert load_games(library)[0].categories == ("Sparatutto",)

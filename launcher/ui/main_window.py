@@ -20,13 +20,14 @@ from PySide6.QtWidgets import (
 )
 
 from launcher.i18n import AUTOMATIC, set_language, tr
-from launcher.models import Game
+from launcher.models import Game, unique_categories
 from launcher.platforms import LaunchError, launch_game
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import Installed, find_installed, only_new
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.game_dialog import GameDialog
+from launcher.ui.genre_fetcher import GenreFetcher
 from launcher.ui.icons import home_icon
 from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import Intro
@@ -66,6 +67,7 @@ class MainWindow(QMainWindow):
         settings: QSettings,
         launch: Callable[[str], None] = launch_game,
         find_installed: Callable[[], Installed] = find_installed,
+        genre_fetcher: GenreFetcher | None = None,  # senza, i generi non si cercano
     ) -> None:
         super().__init__()
         self._library_path = library_path
@@ -75,6 +77,9 @@ class MainWindow(QMainWindow):
         self._settings = settings
         self._fetcher.found.connect(self._on_cover_found)
         self._fetcher.failed.connect(self._on_cover_failed)
+        self._genre_fetcher = genre_fetcher
+        if genre_fetcher:
+            genre_fetcher.found.connect(self._on_genres_found)
         self._notes: dict[str, str] = {}
         self._games = load_games(library_path)
         # La sezione aperta nel carosello, o None se mostra tutti i giochi.
@@ -168,6 +173,7 @@ class MainWindow(QMainWindow):
         self._show_home()
         for game in self._games:
             self._request_cover(game)
+            self._request_genres(game)
 
     def play_intro(self) -> None:
         self.intro.setGeometry(self.rect())
@@ -338,6 +344,7 @@ class MainWindow(QMainWindow):
                 self.carousel.select_game(game.id)
                 self.library.select_game(game.id)
                 self._request_cover(game)
+                self._request_genres(game)
 
     def _import_games(self) -> None:
         """Propone i giochi di Steam ed Epic che non sono ancora in libreria."""
@@ -363,6 +370,7 @@ class MainWindow(QMainWindow):
                 self._show_all()
                 for game in chosen:
                     self._request_cover(game)
+                    self._request_genres(game)
 
     def _edit_game(self, game: Game) -> None:
         # Nel frattempo può essere arrivata la copertina: si parte dai dati attuali.
@@ -378,8 +386,11 @@ class MainWindow(QMainWindow):
         ):
             # Era la copertina del vecchio nome: ne serve un'altra.
             edited = replace(edited, cover=None)
+        if (edited.name, edited.executable) != (game.name, game.executable):
+            edited = replace(edited, genres_added=False)  # può essere un altro gioco
         if self._replace_game(edited):
             self._request_cover(edited)
+            self._request_genres(edited)
 
     def _remove_game(self, game: Game) -> None:
         answer = QMessageBox.question(
@@ -434,6 +445,22 @@ class MainWindow(QMainWindow):
         else:
             self._notes.pop(game.id, None)
         self.carousel.set_notes(self._notes)
+
+    # --- generi ----------------------------------------------------------
+
+    def _request_genres(self, game: Game) -> None:
+        if self._genre_fetcher and not game.genres_added:
+            self._genre_fetcher.request(game)
+
+    def _on_genres_found(self, game: Game, genres: tuple[str, ...]) -> None:
+        """Aggiunge i generi alle categorie, senza togliere quelle scritte a mano."""
+        current = self._current_version(game)
+        if current is None or current.genres_added:
+            return
+        if (current.name, current.executable) != (game.name, game.executable):
+            return  # nel frattempo è diventato un altro gioco
+        categories = unique_categories([*current.categories, *genres])
+        self._replace_game(replace(current, categories=categories, genres_added=True))
 
     # --- dati ------------------------------------------------------------
 

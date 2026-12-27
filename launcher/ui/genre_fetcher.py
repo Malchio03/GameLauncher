@@ -1,0 +1,27 @@
+"""Chiede a Steam i generi dei giochi, in sottofondo."""
+
+from PySide6.QtCore import Signal
+
+from launcher import steam
+from launcher.i18n import current_language
+from launcher.ui.steam_fetcher import SteamFetcher
+
+
+class GenreFetcher(SteamFetcher):
+    found = Signal(object, object)  # gioco, tupla di generi (vuota se non ne ha)
+
+    def _on_app_id(self, app_id: int) -> None:
+        url = steam.genres_url(app_id, current_language())
+        self._get(url, lambda data: self._finish(steam.find_genres(data)))
+
+    def _on_unknown_game(self) -> None:
+        self._finish(())  # Steam non lo conosce: inutile chiederlo a ogni avvio
+
+    def _on_error(self, reason: str) -> None:
+        # Senza generi il gioco funziona lo stesso: si riprova al prossimo avvio.
+        self._start_next()
+
+    def _finish(self, genres: tuple[str, ...]) -> None:
+        game = self._current
+        self._start_next()
+        self.found.emit(game, genres)

@@ -11,6 +11,7 @@ from launcher.i18n import AUTOMATIC, set_language, tr
 from launcher.storage import LibraryError
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.fonts import install_fonts
+from launcher.ui.genre_fetcher import GenreFetcher
 from launcher.ui.icons import APP_ICON
 from launcher.ui.main_window import MainWindow
 
@@ -28,7 +29,10 @@ def main() -> int:
     set_language(settings.value("language", AUTOMATIC))
     try:
         window = MainWindow(
-            data_dir / "library.json", CoverFetcher(data_dir / "covers"), settings
+            data_dir / "library.json",
+            CoverFetcher(data_dir / "covers"),
+            settings,
+            genre_fetcher=GenreFetcher(),
         )
     except LibraryError as error:
         # Meglio fermarsi che aprire una libreria vuota e sovrascrivere il file.

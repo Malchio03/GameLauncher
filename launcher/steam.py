@@ -13,7 +13,12 @@ from launcher.i18n import tr
 
 SEARCH_URL = "https://store.steampowered.com/api/storesearch/"
 DETAILS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
+GENRES_URL = "https://store.steampowered.com/api/appdetails"
 IMAGES_URL = "https://shared.steamstatic.com/store_item_assets/"
+
+# Steam usa lo stesso elenco anche per i programmi ("Fotoritocco") e per il prezzo
+# ("Free to Play"): questi sono i soli generi di gioco. Il numero non cambia con la lingua.
+_GAME_GENRES = {"1", "2", "3", "4", "9", "18", "23", "25", "28", "29"}
 
 _EDITION = re.compile(
     r"( the)?"
@@ -38,6 +43,11 @@ def details_url(app_id: int) -> str:
         "data_request": {"include_assets": True},
     }
     return f"{DETAILS_URL}?{urlencode({'input_json': json.dumps(request)})}"
+
+
+def genres_url(app_id: int, language: str) -> str:
+    steam_language = "italian" if language == "it" else "english"
+    return f"{GENRES_URL}?{urlencode({'appids': app_id, 'l': steam_language, 'filters': 'genres'})}"
 
 
 def find_app_id(name: str, response: bytes) -> int | None:
@@ -68,6 +78,21 @@ def find_cover_url(response: bytes) -> str | None:
             return None
         return IMAGES_URL + assets["asset_url_format"].replace("${FILENAME}", filename)
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+        raise SteamResponseError(tr("risposta di Steam non riconosciuta")) from error
+
+
+def find_genres(response: bytes) -> tuple[str, ...]:
+    """I generi del gioco, per esempio ("Azione", "GDR")."""
+    try:
+        (answer,) = json.loads(response).values()  # una sola voce: il gioco chiesto
+        if not answer["success"] or not answer["data"]:
+            return ()
+        return tuple(
+            genre["description"]
+            for genre in answer["data"].get("genres", [])
+            if genre["id"] in _GAME_GENRES
+        )
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise SteamResponseError(tr("risposta di Steam non riconosciuta")) from error
 
 

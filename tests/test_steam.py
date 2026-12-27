@@ -8,6 +8,8 @@ from launcher.steam import (
     details_url,
     find_app_id,
     find_cover_url,
+    find_genres,
+    genres_url,
     search_url,
 )
 
@@ -67,3 +69,23 @@ def test_unexpected_responses_are_reported(response):
         find_app_id("Doom", response)
     with pytest.raises(SteamResponseError):
         find_cover_url(response)
+
+
+def test_only_game_genres_are_kept():
+    genres = [{"id": "1", "description": "Azione"}, {"id": "55", "description": "Fotoritocco"}]
+    response = json.dumps({"620": {"success": True, "data": {"genres": genres}}}).encode()
+    assert find_genres(response) == ("Azione",)
+    assert "l=italian" in genres_url(620, "it") and "l=english" in genres_url(620, "en")
+
+
+@pytest.mark.parametrize(
+    "response", [b'{"1": {"success": false}}', b'{"1": {"success": true, "data": []}}']
+)
+def test_game_without_genres(response):
+    assert find_genres(response) == ()
+
+
+@pytest.mark.parametrize("response", [b"null", b"{}", b"<html>", b'{"1": {"success": true}}'])
+def test_unexpected_genres_are_reported(response):
+    with pytest.raises(SteamResponseError):
+        find_genres(response)
