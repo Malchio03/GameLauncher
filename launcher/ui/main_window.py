@@ -24,7 +24,7 @@ from launcher.models import Game, unique_categories
 from launcher.platforms import LaunchError, launch_game
 from launcher.playtime import Playtime, PlaytimeError, read_playtime
 from launcher.storage import LibraryError, load_games, save_games
-from launcher.stores import Installed, find_installed, only_new
+from launcher.stores import Installed, find_installed, only_new, store_name
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.details_view import DetailsView
@@ -35,6 +35,7 @@ from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import Intro
 from launcher.ui.key_hints import Hint, Key, KeyHints
 from launcher.ui.library_view import ALL, LibraryView
+from launcher.ui.play_tracker import PlayTracker
 from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.stars import lasting_stars
 
@@ -78,6 +79,7 @@ class MainWindow(QMainWindow):
         find_installed: Callable[[], Installed] = find_installed,
         read_playtime: Callable[[str], Playtime | None] = read_playtime,
         genre_fetcher: GenreFetcher | None = None,  # senza, i generi non si cercano
+        tracker: PlayTracker | None = None,  # senza, le ore non si misurano
     ) -> None:
         super().__init__()
         self._library_path = library_path
@@ -91,6 +93,9 @@ class MainWindow(QMainWindow):
         self._genre_fetcher = genre_fetcher
         if genre_fetcher:
             genre_fetcher.found.connect(self._on_genres_found)
+        self._tracker = tracker
+        if tracker:
+            tracker.updated.connect(self._on_hours_updated)
         self._notes: dict[str, str] = {}
         self._games = load_games(library_path)
         # La sezione aperta nel carosello, o None se mostra tutti i giochi.
@@ -204,6 +209,11 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self.intro.setGeometry(self.rect())
 
+    def closeEvent(self, event) -> None:
+        if self._tracker:
+            self._tracker.save()
+        super().closeEvent(event)
+
     def _toggle_full_screen(self) -> None:
         self.setWindowState(self.windowState() ^ Qt.WindowState.WindowFullScreen)
 
@@ -218,6 +228,8 @@ class MainWindow(QMainWindow):
         self.settings_button.setText(tr("Impostazioni"))
         self.library_button.setText(tr("Categorie"))
         self.home_button.setToolTip(tr("Torna a tutti i giochi"))
+        if self._in_details():
+            self._load_playtime(self.details.game())  # anche il messaggio va tradotto
         self._refresh()
 
     # --- viste -----------------------------------------------------------
@@ -258,9 +270,30 @@ class MainWindow(QMainWindow):
 
     def _load_playtime(self, game: Game) -> None:
         try:
-            self.details.set_playtime(self._read_playtime(game.executable))
+            playtime, message = self._playtime_of(game)
         except PlaytimeError as error:
-            self.details.set_playtime(None, str(error))
+            playtime, message = None, str(error)
+        self.details.set_playtime(playtime, message)
+
+    def _playtime_of(self, game: Game) -> tuple[Playtime | None, str]:
+        """Le ore, e che cosa scrivere se non ci sono."""
+        if store_name(game.executable) == "Steam":
+            message = tr("Steam non le ha ancora salvate")
+            return self._read_playtime(game.executable), message
+        if self._tracker is None or not (
+            self._tracker.can_measure(game) or self._tracker.store.read(game.id)
+        ):
+            return None, tr("Non si possono misurare per questo file")
+        if self._tracker.error:
+            raise PlaytimeError(self._tracker.error)
+        message = tr("Si contano quando lo avvii da qui")
+        return self._tracker.store.read(game.id), message
+
+    def _on_hours_updated(self, game_id: str) -> None:
+        game = self.details.game()
+        if self._in_details() and game and game.id == game_id:
+            self._load_playtime(game)
+            self.details.set_game(game)
 
     def _shown_game(self) -> Game | None:
         """Il gioco scelto nella vista attuale."""
@@ -400,10 +433,14 @@ class MainWindow(QMainWindow):
         menu.exec(position)
 
     def _play(self, game: Game) -> None:
+        session = self._tracker.prepare(game) if self._tracker else None
         try:
             self._launch(game.executable)
         except LaunchError as error:
             QMessageBox.warning(self, tr("Impossibile avviare {name}", name=game.name), str(error))
+            return
+        if session:
+            self._tracker.start(session)
 
     def _toggle_favorite(self, game: Game) -> None:
         current = self._current_version(game)

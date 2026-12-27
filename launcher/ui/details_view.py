@@ -31,7 +31,7 @@ class DetailsView(QWidget):
         super().__init__(parent)
         self._game: Game | None = None
         self._playtime: Playtime | None = None
-        self._error = ""
+        self._message = ""
 
         self.cover = QLabel()
         self.cover.setFixedSize(COVER)
@@ -89,9 +89,10 @@ class DetailsView(QWidget):
     def game(self) -> Game | None:
         return self._game
 
-    def set_playtime(self, playtime: Playtime | None, error: str = "") -> None:
+    def set_playtime(self, playtime: Playtime | None, message: str = "") -> None:
+        """Senza ore si legge il messaggio, che spiega perché mancano."""
         self._playtime = playtime
-        self._error = error
+        self._message = message
 
     def set_game(self, game: Game) -> None:
         """Riscrive la scheda, anche quando cambia la lingua."""
@@ -104,14 +105,15 @@ class DetailsView(QWidget):
         self.tags.setText("  ·  ".join([*tags, *game.categories]))
         self.tags.setVisible(bool(self.tags.text()))
 
+        from_steam = store_name(game.executable) == "Steam"
         for value, title in (
-            (self.hours, tr("Ore totali")),
+            (self.hours, tr("Ore totali") if from_steam else tr("Ore misurate")),
             (self.last_played, tr("Ultima partita")),
             (self.source, tr("Si avvia da")),
             (self.to_finish, tr("Da finire")),
         ):
             self._facts.labelForField(value).setText(title)
-        self.hours.setText(self._hours_text(game))
+        self.hours.setText(self._hours_text())
         last = self._playtime.last_played if self._playtime else None
         self._facts.setRowVisible(self.last_played, last is not None)
         if last:
@@ -144,14 +146,12 @@ class DetailsView(QWidget):
         image.setDevicePixelRatio(ratio)
         self.cover.setPixmap(image)
 
-    def _hours_text(self, game: Game) -> str:
-        if self._error:
-            return self._error
-        if self._playtime:
-            return format_minutes(self._playtime.minutes)
-        if store_name(game.executable) == "Steam":
-            return tr("Steam non le ha ancora salvate")
-        return tr("Per ora solo per i giochi Steam")
+    def _hours_text(self) -> str:
+        if self._playtime is None:
+            return self._message
+        if not self._playtime.minutes and self._playtime.last_played:
+            return tr("Meno di un minuto")
+        return format_minutes(self._playtime.minutes)
 
     def keyPressEvent(self, event) -> None:
         # Fuori dalle finestre di dialogo Qt preme i pulsanti solo con Spazio.

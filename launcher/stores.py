@@ -144,6 +144,19 @@ def store_name(executable: str) -> str | None:
     return {"steam": "Steam", "epic": "Epic Games"}.get(store)
 
 
+def epic_folder(executable: str, manifests: Path | None = None) -> Path | None:
+    """La cartella in cui Epic ha installato il gioco."""
+    wanted = _target(executable)
+    for path in (manifests or _epic_manifests_folder()).glob("*.item"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            if f"epic:{data['AppName'].lower()}" == wanted:
+                return Path(data["InstallLocation"]).resolve()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue  # un altro gioco, o un file rovinato: l'importazione lo segnala
+    return None
+
+
 def _target(executable: str) -> str:
     """Che cosa avvia davvero: "steam:620", "epic:fortnite" o il percorso del file."""
     address = _shortcut_address(executable)

@@ -7,6 +7,7 @@ import pytest
 
 from launcher.models import Game
 from launcher.stores import (
+    epic_folder,
     Installed,
     find_epic_games,
     find_installed,
@@ -151,6 +152,15 @@ def test_steam_app_id():
     assert steam_app_id("steam://rungameid/620") == 620
     assert steam_app_id(EPIC_ADDRESS) is None
     assert steam_app_id("C:/steam/gioco.exe") is None
+
+
+def test_epic_folder_of_a_game(tmp_path):
+    add_epic_game(tmp_path, "altro", AppName="Altro", InstallLocation="/altro")
+    add_epic_game(tmp_path, "gioco", InstallLocation=str(tmp_path / "Rocket League"))
+    (tmp_path / "a.item").write_text("{")
+
+    assert epic_folder(EPIC_ADDRESS, tmp_path) == (tmp_path / "Rocket League").resolve()
+    assert epic_folder("com.epicgames.launcher://apps/Mancante", tmp_path) is None
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="serve Windows")

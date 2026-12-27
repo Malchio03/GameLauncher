@@ -8,12 +8,14 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from launcher.i18n import AUTOMATIC, set_language, tr
+from launcher.playtime import PlaytimeStore
 from launcher.storage import LibraryError
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.fonts import install_fonts
 from launcher.ui.genre_fetcher import GenreFetcher
 from launcher.ui.icons import APP_ICON
 from launcher.ui.main_window import MainWindow
+from launcher.ui.play_tracker import PlayTracker
 
 
 def main() -> int:
@@ -33,6 +35,7 @@ def main() -> int:
             CoverFetcher(data_dir / "covers"),
             settings,
             genre_fetcher=GenreFetcher(),
+            tracker=PlayTracker(PlaytimeStore(data_dir / "playtime.json")),
         )
     except LibraryError as error:
         # Meglio fermarsi che aprire una libreria vuota e sovrascrivere il file.

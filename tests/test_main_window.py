@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QObject, QSettings, Qt, Signal
@@ -8,12 +9,13 @@ from PySide6.QtWidgets import QMessageBox
 from launcher.i18n import set_language
 from launcher.models import Game
 from launcher.platforms import LaunchError
-from launcher.playtime import Playtime, PlaytimeError
+from launcher.playtime import Playtime, PlaytimeError, PlaytimeStore
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import Installed
 from launcher.ui import main_window
 from launcher.ui.key_hints import MARGIN, Key
 from launcher.ui.main_window import MainWindow
+from launcher.ui.play_tracker import PlayTracker
 
 DOOM = Game(name="Doom", executable="doom.exe", cover="/mie/doom.png")
 CELESTE = Game(name="Celeste", executable="celeste.exe", cover="/mie/celeste.png")
@@ -33,6 +35,13 @@ class FakeFetcher(QObject):
 
     def request(self, game):
         self.requested.append(game)
+
+
+class Clock:
+    now = 0.0
+
+    def __call__(self):
+        return self.now
 
 
 class FakeGenres(QObject):
@@ -291,7 +300,7 @@ def test_language_changes_immediately_and_is_remembered(
 def sorted_library(library):
     games = [
         Game(name="Alien", executable="a", cover="/a", categories=("Horror", "Coop")),
-        Game(name="Doom", executable="d", cover="/d", categories=("horror",), favorite=True),
+        Game(name="Doom", executable="steam://rungameid/2", cover="/d", categories=("horror",), favorite=True),
         Game(name="Celeste", executable="c", cover="/c"),
     ]
     save_games(library, games)
@@ -452,11 +461,11 @@ def test_unreadable_hours_do_not_block_the_details(
     window = MainWindow(
         library, fetcher, settings, launch=launched.append, read_playtime=broken
     )
-    window._open_details(sorted_library[0])
+    window._open_details(sorted_library[1])
     assert window.details.hours.text() == "file rovinato"
 
     QTest.keyClick(window.details.play_button, Qt.Key.Key_Return)
-    assert launched == [sorted_library[0].executable]
+    assert launched == [sorted_library[1].executable]
 
 
 def test_editing_from_the_details_reads_the_hours_again(
@@ -466,7 +475,7 @@ def test_editing_from_the_details_reads_the_hours_again(
     window = MainWindow(library, fetcher, settings, read_playtime=hours.get)
     game = sorted_library[0]
     window._open_details(game)
-    assert window.details.hours.text() == "Per ora solo per i giochi Steam"
+    assert window.details.hours.text() == "Non si possono misurare per questo file"
 
     edited = replace(game, executable="steam://rungameid/1")
     monkeypatch.setattr(main_window, "GameDialog", fake_dialog(edited))
@@ -474,6 +483,53 @@ def test_editing_from_the_details_reads_the_hours_again(
 
     assert window.details.hours.text() == "1 h"
     assert window.details.source.text() == "Steam"
+
+
+def test_measured_hours_appear_when_the_game_closes(
+    tmp_path, library, fetcher, settings, sorted_library
+):
+    clock = Clock()
+    running = {}
+    tracker = PlayTracker(
+        PlaytimeStore(tmp_path / "playtime.json"),
+        running=lambda: dict(running),
+        locate=lambda _: Path("/giochi/alien"),
+        clock=clock,
+    )
+    window = MainWindow(library, fetcher, settings, launch=lambda _: None, tracker=tracker)
+    window._open_details(sorted_library[0])
+    assert window.details.hours.text() == "Si contano quando lo avvii da qui"
+    window._settings.setValue("language", "en")
+    set_language("en")
+    window._retranslate()
+    assert window.details.hours.text() == "Counted when you start it from here"
+    set_language("it")
+
+    window.details.play_button.click()
+    running[7] = Path("/giochi/alien/alien.exe")
+    for _ in range(13):  # il primo controllo lo trova, gli altri 12 contano 5 secondi
+        tracker.check()
+        clock.now += 5
+    running.clear()
+    tracker.check()
+
+    assert window.details.hours.text() == "1 min"
+    assert not window.details.last_played.isHidden()
+
+
+def test_a_game_that_does_not_start_is_not_followed(
+    tmp_path, library, fetcher, settings, monkeypatch
+):
+    def fail(_):
+        raise LaunchError("no")
+
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    tracker = PlayTracker(
+        PlaytimeStore(tmp_path / "p.json"), running=dict, locate=lambda _: tmp_path
+    )
+    window = MainWindow(library, fetcher, settings, launch=fail, tracker=tracker)
+    window._play(DOOM)
+    assert not tracker._timer.isActive()
 
 
 def test_to_finish_toggle_saves_and_updates_the_categories(

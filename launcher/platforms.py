@@ -1,4 +1,4 @@
-"""Avvio dei giochi: l'unico modulo che dipende dal sistema operativo."""
+"""Avvio dei giochi e programmi aperti, diversi per ogni sistema operativo."""
 
 import os
 import subprocess
@@ -25,6 +25,58 @@ def launch_game(executable: str) -> None:
     if not path.exists():
         raise LaunchError(tr("File non trovato: {path}", path=path))
     _start(path, path.parent)
+
+
+def running_programs() -> dict[int, Path]:
+    """I programmi aperti: numero del processo e percorso del file."""
+    if sys.platform == "win32":
+        return _windows_programs()
+    result = subprocess.run(
+        ["ps", "-axo", "pid=,comm="],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env={"LC_ALL": "en_US.UTF-8"},  # altrimenti le lettere accentate si perdono
+    )
+    lines = (line.split(maxsplit=1) for line in result.stdout.splitlines())
+    return {int(parts[0]): Path(parts[1]) for parts in lines if len(parts) == 2}
+
+
+def _windows_programs() -> dict[int, Path]:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # Senza questi tipi un handle a 64 bit verrebbe tagliato a 32.
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel32.QueryFullProcessImageNameW.argtypes = (
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        wintypes.PDWORD,
+    )
+
+    pids = (wintypes.DWORD * 8192)()
+    used = wintypes.DWORD()  # byte riempiti
+    if not kernel32.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(used)):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    limited_information = 0x1000  # il permesso minimo: basta per il percorso
+    programs = {}
+    for pid in pids[: used.value // ctypes.sizeof(wintypes.DWORD)]:
+        handle = kernel32.OpenProcess(limited_information, False, pid)
+        if not handle:
+            continue  # programmi di sistema, che non si possono leggere
+        try:
+            path = ctypes.create_unicode_buffer(32768)
+            length = wintypes.DWORD(len(path))
+            if kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(length)):
+                programs[pid] = Path(path.value)
+        finally:
+            kernel32.CloseHandle(handle)
+    return programs
 
 
 def _start(target: str | Path, folder: Path | None) -> None:

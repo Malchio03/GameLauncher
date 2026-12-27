@@ -29,18 +29,22 @@ def load_games(path: Path) -> list[Game]:
             tr("Il file {path} non è una libreria valida: {error}", path=path, error=error)
         ) from error
 
+def write_json(path: Path, data: dict) -> None:
+    """Scrive un file nuovo e solo alla fine lo mette al posto del vecchio."""
+    temporary = path.with_name(path.name + ".tmp") # creazione del file temporaneo
+    path.parent.mkdir(parents=True, exist_ok=True) # crea la cartella che deve contenere il file, se non esiste già
+    temporary.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    os.replace(temporary,path)  # quando il file temporaneo è stato scritto correttamente, viene utilizzato per sostituire il file originale
+
 def save_games(path: Path, games: list[Game]) -> None:
     """Salva i giochi senza rischiare di lasciare un file scritto a metà."""
     data = {
         "version" : FORMAT_VERSION,
         "games" : [game.to_dict() for game in games]
     }
-    temporary = path.with_name(path.name + ".tmp") # creazione del file temporaneo
     try:
-        path.parent.mkdir(parents=True, exist_ok=True) # crea la cartella che deve contenere il file, se non esiste già
-        temporary.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        os.replace(temporary,path)  # quando il file temporaneo è stato scritto correttamente, viene utilizzato per sostituire il file originale
+        write_json(path, data)
     except OSError as error:
         raise LibraryError(tr("Impossibile salvare {path}: {error}", path=path, error=error)) from error

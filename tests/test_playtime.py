@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 
 from launcher import playtime
-from launcher.playtime import Playtime, PlaytimeError, read_playtime, steam_playtime
+from launcher.playtime import Playtime, PlaytimeError, PlaytimeStore, read_playtime, steam_playtime
 from launcher.ui.details_view import format_minutes
 
 APPS = '"620"\n{\n"LastPlayed" "1700000000"\n"Playtime" "2550"\n"cloud"\n{\n"Playtime" "1"\n}\n}'
@@ -63,3 +63,25 @@ def test_only_steam_games_have_hours(tmp_path, monkeypatch):
 )
 def test_minutes_become_hours(minutes, text):
     assert format_minutes(minutes) == text
+
+
+def test_measured_hours_add_up_without_losing_seconds(tmp_path):
+    store = PlaytimeStore(tmp_path / "nuova" / "playtime.json")
+    assert store.read("a") is None
+    store.add("a", 40, datetime(2026, 1, 1))
+    store.add("b", 10, datetime(2026, 1, 1))
+    store.add("a", 40, datetime(2026, 1, 2))
+    assert store.read("a") == Playtime(1, datetime(2026, 1, 2))
+    assert store.read("b") == Playtime(0, datetime(2026, 1, 1))
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"version": 2, "games": {}}'])
+def test_broken_measured_hours_are_not_overwritten(tmp_path, text):
+    path = tmp_path / "playtime.json"
+    path.write_text(text)
+    store = PlaytimeStore(path)
+    with pytest.raises(PlaytimeError):
+        store.read("a")
+    with pytest.raises(PlaytimeError):
+        store.add("a", 10, datetime(2026, 1, 1))
+    assert path.read_text() == text
