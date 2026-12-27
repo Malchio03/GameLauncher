@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # Game Launcher
 
 **[Italiano](#italiano)** · **[English](#english)**
@@ -104,6 +106,7 @@ Installa `requirements-dev.txt` al posto di `requirements.txt`, poi esegui i tes
 | `steam.py` | scelta della copertina giusta |
 | `stores.py` | ricerca dei giochi installati con Steam ed Epic |
 | `i18n.py` | traduzioni dell'interfaccia |
+| `tools/make_icon.py` | disegno dell'icona |
 | `ui/` | finestra, carosello, animazioni |
 
 Ho creato questo progetto per imparare, con l'aiuto di Claude Opus 5.6.
@@ -207,6 +210,7 @@ Install `requirements-dev.txt` instead of `requirements.txt`, then run the tests
 | `steam.py` | choosing the right cover |
 | `stores.py` | finding games installed with Steam and Epic |
 | `i18n.py` | interface translations |
+| `tools/make_icon.py` | drawing the icon |
 | `ui/` | window, carousel, animations |
 
 I made this project to learn, with the help of Claude Opus 5.6.

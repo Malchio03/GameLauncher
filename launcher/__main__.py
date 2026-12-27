@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from launcher.i18n import AUTOMATIC, set_language, tr
@@ -12,10 +13,13 @@ from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.fonts import install_fonts
 from launcher.ui.main_window import MainWindow
 
+ICON = Path(__file__).parent / "assets" / "icon.ico"
+
 
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("game-launcher")
+    app.setWindowIcon(QIcon(str(ICON)))
     install_fonts(app)
 
     data_dir = Path(

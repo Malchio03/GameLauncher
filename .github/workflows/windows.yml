@@ -33,6 +33,7 @@ jobs:
       - name: Crea il programma
         run: >
           python -m PyInstaller --noconfirm --windowed --name GameLauncher
+          --icon launcher/assets/icon.ico
           --add-data "launcher/assets:launcher/assets"
           launcher/__main__.py
 
