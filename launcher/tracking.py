@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QFileInfo, QStandardPaths
 
-from launcher.stores import epic_folder, store_name
+from launcher.stores import epic_folder, steam_game_folder, store_name
 
 # Un gioco può chiudere un programma e aprirne un altro: si aspetta un po'
 # prima di considerarlo finito. All'inizio di più: Epic può doverlo aggiornare.
@@ -21,7 +21,7 @@ def game_location(executable: str) -> Path | None:
     """
     store = store_name(executable)
     if store == "Steam":
-        return None  # le ore le conta già Steam
+        return steam_game_folder(executable)
     if store:
         return epic_folder(executable)
     path = Path(executable)
@@ -56,6 +56,7 @@ class Session:
     game_id: str
     location: Path
     already_open: frozenset[int]  # i programmi aperti prima dell'avvio non contano
+    measured: bool  # falso per Steam, che conta le ore da solo
     deadline: float  # dopo questo momento, senza programmi aperti, è finita
     seconds: float = 0  # contati e non ancora salvati
     playing: bool = False
@@ -77,7 +78,7 @@ class Session:
         """
         if is_open:
             elapsed = now - self._last_check
-            if self.playing and elapsed <= longest:
+            if self.measured and self.playing and elapsed <= longest:
                 self.seconds += elapsed
             self.deadline = now + WAIT_AFTER_EXIT
         self.playing = is_open

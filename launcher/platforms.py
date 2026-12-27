@@ -1,8 +1,10 @@
 """Avvio dei giochi e programmi aperti, diversi per ogni sistema operativo."""
 
 import os
+import signal
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from launcher.i18n import tr
@@ -77,6 +79,61 @@ def _windows_programs() -> dict[int, Path]:
         finally:
             kernel32.CloseHandle(handle)
     return programs
+
+
+def close_programs(pids: Iterable[int]) -> None:
+    """Chiede ai programmi di chiudersi, come la X della finestra: possono rifiutare."""
+    if sys.platform == "win32":
+        _close_windows_of(set(pids))
+    else:
+        _signal(pids, signal.SIGTERM)
+
+
+def kill_programs(pids: Iterable[int]) -> None:
+    """Chiude i programmi subito, senza lasciarli salvare."""
+    # Su Windows SIGKILL non esiste, e SIGTERM termina il programma all'istante.
+    _signal(pids, signal.SIGTERM if sys.platform == "win32" else signal.SIGKILL)
+
+
+def _signal(pids: Iterable[int], number: int) -> None:
+    refused = None
+    for pid in pids:
+        try:
+            os.kill(pid, number)
+        except PermissionError as error:
+            refused = error  # si prova comunque con gli altri
+        except OSError:
+            pass  # si è chiuso da solo nel frattempo
+    if refused:
+        raise refused
+
+
+def _close_windows_of(pids: set[int]) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    visitor_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = (visitor_type, wintypes.LPARAM)
+    user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+    user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, wintypes.LPDWORD)
+    user32.PostMessageW.argtypes = (
+        wintypes.HWND,
+        wintypes.UINT,
+        wintypes.WPARAM,
+        wintypes.LPARAM,
+    )
+    close_message = 0x0010  # WM_CLOSE
+
+    @visitor_type
+    def visit(window, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value in pids and user32.IsWindowVisible(window):
+            user32.PostMessageW(window, close_message, 0, 0)
+        return True  # continua con la finestra successiva
+
+    user32.EnumWindows(visit, 0)
 
 
 def _start(target: str | Path, folder: Path | None) -> None:

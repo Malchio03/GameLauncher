@@ -24,6 +24,7 @@ COVER = QSize(260, 390)
 
 class DetailsView(QWidget):
     launch_requested = Signal(object)  # gioco
+    stop_requested = Signal(object)  # gioco
     favorite_requested = Signal(object)  # gioco
     to_finish_requested = Signal(object)  # gioco
     update_requested = Signal()
@@ -34,6 +35,7 @@ class DetailsView(QWidget):
         self._game: Game | None = None
         self._playtime: Playtime | None = None
         self._message = ""
+        self._playing = False
 
         self.cover = QLabel()
         self.cover.setFixedSize(COVER)
@@ -50,7 +52,7 @@ class DetailsView(QWidget):
 
         self.play_button = QPushButton()
         self.play_button.setObjectName("play")
-        self.play_button.clicked.connect(lambda: self.launch_requested.emit(self._game))
+        self.play_button.clicked.connect(self._play_or_stop)
         self.favorite_button = QPushButton()
         self.favorite_button.clicked.connect(
             lambda: self.favorite_requested.emit(self._game)
@@ -109,11 +111,14 @@ class DetailsView(QWidget):
         self._playtime = playtime
         self._message = message
 
-    def set_game(self, game: Game, needs_update: bool = False) -> None:
+    def set_game(
+        self, game: Game, needs_update: bool = False, playing: bool = False
+    ) -> None:
         """Riscrive la scheda, anche quando cambia la lingua."""
         if self._game is None or (game.name, game.cover) != (self._game.name, self._game.cover):
             self._show_cover(game)
         self._game = game
+        self._playing = playing
 
         self.name.setText(game.name)
         tags = [tr("Preferito")] if game.favorite else []
@@ -145,11 +150,15 @@ class DetailsView(QWidget):
         self.to_finish.setChecked(game.to_finish)
         self.to_finish.setAccessibleName(tr("Da finire"))
 
-        self.play_button.setText(tr("Avvia"))
+        self.play_button.setText(tr("Ferma") if playing else tr("Avvia"))
         self.favorite_button.setText(
             tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti")
         )
         self.edit_button.setText(tr("Modifica…"))
+
+    def _play_or_stop(self) -> None:
+        signal = self.stop_requested if self._playing else self.launch_requested
+        signal.emit(self._game)
 
     def _ask_to_finish(self) -> None:
         self.to_finish_requested.emit(self._game)

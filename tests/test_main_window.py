@@ -530,6 +530,63 @@ def test_measured_hours_appear_when_the_game_closes(
     assert not window.details.last_played.isHidden()
 
 
+def test_stop_asks_first_and_forces_only_if_needed(
+    tmp_path, library, fetcher, settings, sorted_library, monkeypatch
+):
+    running, asked, questions = {}, [], []
+    answers = [QMessageBox.StandardButton.No, *[QMessageBox.StandardButton.Yes] * 2]
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *args: questions.append(args[2]) or answers.pop(0)
+    )
+    monkeypatch.setattr(
+        main_window.QTimer, "singleShot", lambda _, __, later: waiting.append(later)
+    )
+    waiting = []
+    tracker = PlayTracker(
+        PlaytimeStore(tmp_path / "p.json"),
+        running=lambda: dict(running),
+        locate=lambda _: Path("/giochi/alien"),
+        close=lambda pids: asked.append(("chiudi", set(pids))),
+        kill=lambda pids: asked.append(("forza", set(pids))),
+    )
+    window = MainWindow(library, fetcher, settings, launch=lambda _: None, tracker=tracker)
+    window._open_details(sorted_library[0])
+    button = window.details.play_button
+    button.click()
+    assert button.text() == "Avvia"
+    running[7] = Path("/giochi/alien/alien.exe")
+    tracker.check()
+    assert button.text() == "Ferma"
+
+    button.click()  # risponde No
+    assert asked == [] and waiting == []
+    button.click()
+    assert asked == [("chiudi", {7})]
+    waiting.pop()()  # dopo 10 secondi è ancora aperto
+    assert asked[1:] == [("forza", {7})]
+    assert "alien.exe" in questions[-1]
+
+    running.clear()
+    tracker.check()
+    assert button.text() == "Avvia"
+    window._stop_if_still_open(sorted_library[0])
+    assert len(questions) == 3  # si è chiuso: non chiede altro
+
+
+def test_a_program_that_cannot_be_stopped_is_reported(
+    tmp_path, library, fetcher, settings, monkeypatch
+):
+    def refuse(_):
+        raise PermissionError("accesso negato")
+
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[2]))
+    tracker = PlayTracker(PlaytimeStore(tmp_path / "p.json"), running=dict, kill=refuse)
+    window = MainWindow(library, fetcher, settings, tracker=tracker)
+    assert not window._try_to_stop(DOOM, force=True)
+    assert warnings == ["accesso negato"]
+
+
 def test_a_game_that_does_not_start_is_not_followed(
     tmp_path, library, fetcher, settings, monkeypatch
 ):

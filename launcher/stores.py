@@ -177,6 +177,22 @@ def store_name(executable: str) -> str | None:
     return {"steam": "Steam", "epic": "Epic Games"}.get(store)
 
 
+def steam_game_folder(executable: str, steam: Path | None = None) -> Path | None:
+    """La cartella in cui Steam ha installato il gioco."""
+    app_id = steam_app_id(executable)
+    steam = steam or steam_folder()
+    if app_id is None or steam is None:
+        return None
+    for library in _steam_libraries(steam, Installed()):
+        apps = library / "steamapps"
+        try:
+            text = (apps / f"appmanifest_{app_id}.acf").read_text(encoding="utf-8-sig")
+            return (apps / "common" / _steam_values(text)["installdir"]).resolve()
+        except (OSError, ValueError, KeyError):
+            continue  # è in un'altra libreria, oppure il file è rovinato
+    return None
+
+
 def epic_folder(executable: str, manifests: Path | None = None) -> Path | None:
     """La cartella in cui Epic ha installato il gioco."""
     wanted = _target(executable)

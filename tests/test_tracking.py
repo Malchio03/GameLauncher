@@ -12,7 +12,7 @@ import pytest
 
 from launcher import tracking
 from launcher.models import Game
-from launcher.platforms import running_programs
+from launcher.platforms import close_programs, kill_programs, running_programs
 from launcher.playtime import PlaytimeError
 from launcher.tracking import game_location
 from launcher.ui.play_tracker import PlayTracker
@@ -39,12 +39,15 @@ class Computer:
     def __init__(self):
         self.now = 0.0
         self.programs = {}
+        self.asked = []
         self.store = FakeStore()
         self.tracker = PlayTracker(
             self.store,
             running=lambda: dict(self.programs),
             locate=Path,
             clock=lambda: self.now,
+            close=lambda pids: self.asked.append(("chiudi", set(pids))),
+            kill=lambda pids: self.asked.append(("forza", set(pids))),
         )
 
     def launch(self, game):
@@ -130,6 +133,39 @@ def test_launching_twice_counts_once(computer):
     assert computer.store.seconds == {"alien": 60}
 
 
+def test_only_the_programs_of_the_game_are_stopped(computer):
+    computer.open(1, "/giochi/alien/servizio.exe")
+    computer.launch(ALIEN)
+    assert not computer.tracker.is_playing(ALIEN)
+    computer.open(2, "/giochi/alien/alien.exe")
+    computer.open(3, "/giochi/doom/doom.exe")
+    computer.wait(5)
+    assert computer.tracker.is_playing(ALIEN)
+    assert not computer.tracker.is_playing(DOOM)
+
+    computer.open(4, "/giochi/alien/figlio.exe")  # aperto dopo l'ultimo controllo
+    computer.tracker.stop(ALIEN)
+    computer.tracker.stop(ALIEN, force=True)
+    computer.tracker.stop(DOOM, force=True)  # non è stato avviato da qui
+    assert computer.asked == [("chiudi", {2, 4}), ("forza", {2, 4}), ("forza", set())]
+
+
+def test_steam_games_are_followed_but_not_measured(computer):
+    game = Game(name="Portal 2", executable="steam://rungameid/620")
+    computer.tracker._locate = lambda _: Path("/giochi/portal")
+    changes = []
+    computer.tracker.updated.connect(changes.append)
+    computer.launch(game)
+    computer.open(1, "/giochi/portal/portal2.exe")
+    computer.wait(120)
+    assert computer.tracker.is_playing(game)
+    computer.programs.clear()
+    computer.wait(5)
+    assert not computer.tracker.is_playing(game)
+    assert computer.store.seconds == {}
+    assert changes == [game.id, game.id]  # aperto e chiuso
+
+
 def test_sleep_is_not_playtime(computer):
     computer.launch(ALIEN)
     computer.open(1, "/giochi/alien/a.exe")
@@ -197,6 +233,29 @@ def test_a_real_program_is_recognized(tmp_path):
         while not found and time.monotonic() < deadline:
             found = session.programs_in(running_programs())
         assert found == {process.pid}
+        kill_programs(found)
+        process.wait(timeout=10)
+        kill_programs(found)  # non c'è più: non è un errore
+    finally:
+        process.kill()
+        process.wait()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="serve Windows")
+def test_windows_program_is_asked_to_close():
+    code = (
+        "import tkinter; w = tkinter.Tk(); w.after(0, lambda: print('pronta', flush=True));"
+        "w.mainloop(); print('chiusa bene')"
+    )
+    process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    try:
+        assert process.stdout.readline().strip() == "pronta"
+        deadline = time.monotonic() + 15
+        while process.poll() is None and time.monotonic() < deadline:
+            close_programs([process.pid])  # la finestra può comparire un attimo dopo
+            time.sleep(0.2)
+        assert process.poll() == 0
+        assert "chiusa bene" in process.stdout.read()
     finally:
         process.kill()
         process.wait()

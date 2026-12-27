@@ -11,6 +11,7 @@ from launcher.stores import (
     Installed,
     find_epic_games,
     find_installed,
+    steam_game_folder,
     steam_updates,
     find_steam_games,
     only_new,
@@ -163,6 +164,18 @@ def test_steam_app_id():
     assert steam_app_id("steam://rungameid/620") == 620
     assert steam_app_id(EPIC_ADDRESS) is None
     assert steam_app_id("C:/steam/gioco.exe") is None
+
+
+def test_steam_folder_of_a_game(tmp_path):
+    steam = tmp_path / "Steam"
+    add_steam_game(steam, 620, "Portal 2")
+    path = steam / "steamapps" / "appmanifest_620.acf"
+    path.write_text(path.read_text().replace('"StateFlags"', '"installdir" "Portal 2"\n"StateFlags"'))
+    folder = (steam / "steamapps" / "common" / "Portal 2").resolve()
+
+    assert steam_game_folder("steam://rungameid/620", steam) == folder
+    assert steam_game_folder("steam://rungameid/1", steam) is None
+    assert steam_game_folder("C:/gioco.exe", steam) is None
 
 
 def test_epic_folder_of_a_game(tmp_path):

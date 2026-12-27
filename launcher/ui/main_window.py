@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -45,6 +45,8 @@ from launcher.ui.library_view import ALL, LibraryView
 from launcher.ui.play_tracker import PlayTracker
 from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.stars import lasting_stars
+
+STOP_WAIT_MS = 10_000  # quanto si aspetta che un gioco si chiuda da solo
 
 STYLE = """
 #content { background: black; }
@@ -105,7 +107,7 @@ class MainWindow(QMainWindow):
             genre_fetcher.found.connect(self._on_genres_found)
         self._tracker = tracker
         if tracker:
-            tracker.updated.connect(self._on_hours_updated)
+            tracker.updated.connect(self._on_game_followed)
         self._find_updates = find_updates
         self._updates = find_updates()
         self._notes: dict[str, str] = {}
@@ -158,6 +160,7 @@ class MainWindow(QMainWindow):
 
         self.details = DetailsView()
         self.details.launch_requested.connect(self._play)
+        self.details.stop_requested.connect(self._stop)
         self.details.favorite_requested.connect(self._toggle_favorite)
         self.details.to_finish_requested.connect(self._toggle_to_finish)
         self.details.update_requested.connect(self._open_downloads)
@@ -288,7 +291,11 @@ class MainWindow(QMainWindow):
         self._show_view(self.details, self._section)
 
     def _show_details(self, game: Game) -> None:
-        self.details.set_game(game, needs_update=game.id in self._to_update())
+        self.details.set_game(
+            game,
+            needs_update=game.id in self._to_update(),
+            playing=self._is_playing(game),
+        )
 
     def _load_playtime(self, game: Game) -> None:
         try:
@@ -311,7 +318,7 @@ class MainWindow(QMainWindow):
         message = tr("Si contano quando lo avvii da qui")
         return self._tracker.store.read(game.id), message
 
-    def _on_hours_updated(self, game_id: str) -> None:
+    def _on_game_followed(self, game_id: str) -> None:
         game = self.details.game()
         if self._in_details() and game and game.id == game_id:
             self._load_playtime(game)
@@ -443,6 +450,8 @@ class MainWindow(QMainWindow):
     def _show_menu(self, game: Game, position: QPoint) -> None:
         menu = QMenu(self)
         menu.addAction(tr("Avvia"), lambda: self._play(game))
+        if self._is_playing(game):
+            menu.addAction(tr("Ferma il gioco"), lambda: self._stop(game))
         menu.addAction(tr("Scheda del gioco"), lambda: self._open_details(game))
         menu.addAction(
             tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti"),
@@ -467,6 +476,46 @@ class MainWindow(QMainWindow):
             return
         if session:
             self._tracker.start(session)
+
+    def _is_playing(self, game: Game) -> bool:
+        return self._tracker is not None and self._tracker.is_playing(game)
+
+    def _stop(self, game: Game) -> None:
+        question = tr(
+            "Fermare {name}?\nI progressi non salvati potrebbero andare persi.", name=game.name
+        )
+        if self._confirm_stop(question) and self._try_to_stop(game):
+            QTimer.singleShot(STOP_WAIT_MS, self, lambda: self._stop_if_still_open(game))
+
+    def _stop_if_still_open(self, game: Game) -> None:
+        """Alcuni giochi ignorano la richiesta: si forzano solo se lo vuole l'utente."""
+        try:
+            programs = self._tracker.programs_of(game)
+        except OSError:
+            return
+        if not programs:
+            return
+        question = tr(
+            "{name} è ancora aperto. Chiuderlo lo stesso?\n"
+            "I progressi non salvati andranno persi.\n\nProgrammi: {programs}",
+            name=game.name,
+            programs=", ".join(sorted({path.name for path in programs.values()})),
+        )
+        if self._confirm_stop(question):
+            self._try_to_stop(game, force=True)
+
+    def _confirm_stop(self, question: str) -> bool:
+        yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+        # Invio risponde No: si preme facilmente per sbaglio.
+        return QMessageBox.question(self, tr("Ferma il gioco"), question, yes | no, no) == yes
+
+    def _try_to_stop(self, game: Game, force: bool = False) -> bool:
+        try:
+            self._tracker.stop(game, force)
+        except OSError as error:
+            QMessageBox.warning(self, tr("Impossibile fermare {name}", name=game.name), str(error))
+            return False
+        return True
 
     def _toggle_favorite(self, game: Game) -> None:
         current = self._current_version(game)
