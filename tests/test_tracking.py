@@ -235,6 +235,7 @@ def test_a_real_program_is_recognized(tmp_path):
         assert found == {process.pid}
         kill_programs(found)
         process.wait(timeout=10)
+        assert session.programs_in(running_programs()) == set()
         kill_programs(found)  # non c'è più: non è un errore
     finally:
         process.kill()

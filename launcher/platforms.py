@@ -53,6 +53,7 @@ def _windows_programs() -> dict[int, Path]:
     kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
     kernel32.OpenProcess.restype = wintypes.HANDLE
     kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, wintypes.LPDWORD)
     kernel32.QueryFullProcessImageNameW.argtypes = (
         wintypes.HANDLE,
         wintypes.DWORD,
@@ -66,12 +67,18 @@ def _windows_programs() -> dict[int, Path]:
         raise ctypes.WinError(ctypes.get_last_error())
 
     limited_information = 0x1000  # il permesso minimo: basta per il percorso
+    still_active = 259  # il codice di uscita di chi non è ancora uscito
     programs = {}
     for pid in pids[: used.value // ctypes.sizeof(wintypes.DWORD)]:
         handle = kernel32.OpenProcess(limited_information, False, pid)
         if not handle:
             continue  # programmi di sistema, che non si possono leggere
         try:
+            # Un programma chiuso resta nell'elenco finché qualcuno, come Steam, lo osserva.
+            code = wintypes.DWORD()
+            kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+            if code.value != still_active:
+                continue
             path = ctypes.create_unicode_buffer(32768)
             length = wintypes.DWORD(len(path))
             if kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(length)):
@@ -96,16 +103,20 @@ def kill_programs(pids: Iterable[int]) -> None:
 
 
 def _signal(pids: Iterable[int], number: int) -> None:
-    refused = None
+    refused = {}
     for pid in pids:
         try:
             os.kill(pid, number)
         except PermissionError as error:
-            refused = error  # si prova comunque con gli altri
+            refused[pid] = error  # si prova comunque con gli altri
         except OSError:
             pass  # si è chiuso da solo nel frattempo
     if refused:
-        raise refused
+        # Windows nega l'accesso anche ai programmi appena chiusi: quelli non contano.
+        still_open = running_programs()
+        for pid, error in refused.items():
+            if pid in still_open:
+                raise error
 
 
 def _close_windows_of(pids: set[int]) -> None:

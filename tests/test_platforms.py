@@ -76,6 +76,24 @@ def test_macos_error_message_is_shown(executable, monkeypatch):
         launch_game(str(executable))
 
 
+@pytest.mark.parametrize(("open_programs", "reported"), [({7: Path("gioco")}, True), ({}, False)])
+def test_refusal_counts_only_if_the_program_is_still_open(monkeypatch, open_programs, reported):
+    asked = []
+
+    def refuse(pid, _):
+        asked.append(pid)
+        raise PermissionError("accesso negato")
+
+    monkeypatch.setattr(os, "kill", refuse)
+    monkeypatch.setattr(platforms, "running_programs", lambda: open_programs)
+    if reported:
+        with pytest.raises(PermissionError):
+            platforms.kill_programs([7, 8])
+    else:
+        platforms.kill_programs([7, 8])
+    assert asked == [7, 8]
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="serve Windows")
 def test_windows_really_starts_a_program(tmp_path):
     folder = tmp_path / "Il mio gioco"
