@@ -504,7 +504,7 @@ class MainWindow(QMainWindow):
             # Era la copertina del vecchio nome: ne serve un'altra.
             edited = replace(edited, cover=None)
         if (edited.name, edited.executable) != (game.name, game.executable):
-            edited = replace(edited, genres_added=False)  # può essere un altro gioco
+            edited = replace(edited, genres_added=False, types_added=False)  # può essere un altro gioco
         if self._replace_game(edited):
             self._request_cover(edited)
             self._request_genres(edited)
@@ -569,18 +569,20 @@ class MainWindow(QMainWindow):
     # --- generi ----------------------------------------------------------
 
     def _request_genres(self, game: Game) -> None:
-        if self._genre_fetcher and not game.genres_added:
+        if self._genre_fetcher and not (game.genres_added and game.types_added):
             self._genre_fetcher.request(game)
 
     def _on_genres_found(self, game: Game, genres: tuple[str, ...]) -> None:
         """Aggiunge i generi alle categorie, senza togliere quelle scritte a mano."""
         current = self._current_version(game)
-        if current is None or current.genres_added:
+        if current is None or (current.genres_added and current.types_added):
             return
         if (current.name, current.executable) != (game.name, game.executable):
             return  # nel frattempo è diventato un altro gioco
         categories = unique_categories([*current.categories, *genres])
-        self._replace_game(replace(current, categories=categories, genres_added=True))
+        self._replace_game(
+            replace(current, categories=categories, genres_added=True, types_added=True)
+        )
 
     # --- dati ------------------------------------------------------------
 

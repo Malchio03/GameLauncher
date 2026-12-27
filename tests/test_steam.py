@@ -3,12 +3,14 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from launcher.i18n import set_language
 from launcher.steam import (
     SteamResponseError,
     details_url,
     find_app_id,
     find_cover_url,
     find_genres,
+    find_types,
     genres_url,
     search_url,
 )
@@ -89,3 +91,26 @@ def test_game_without_genres(response):
 def test_unexpected_genres_are_reported(response):
     with pytest.raises(SteamResponseError):
         find_genres(response)
+
+
+def tags(*numbers):
+    items = [{"tagid": number, "weight": 1} for number in numbers]
+    return json.dumps({"response": {"store_items": [{"tags": items}]}}).encode()
+
+
+def test_types_come_from_the_most_voted_tags():
+    # Modern Warfare III: azione, sparatutto, in prima persona, multigiocatore...
+    assert find_types(tags(19, 1774, 1663, 3859)) == ("Sparatutto",)
+    assert find_types(tags(1667, 19, 3978, 3814)) == ("Horror", "Sparatutto")
+    # Doom: "horror" c'è, ma è solo dodicesimo.
+    assert find_types(tags(1663, *range(100, 110), 1667)) == ("Sparatutto",)
+    assert find_types(b'{"response": {"store_items": [{}]}}') == ()
+
+    set_language("en")
+    assert find_types(tags(1774, 1664)) == ("Shooter", "Puzzle")
+
+
+@pytest.mark.parametrize("response", [b"<html>", b'{"response": {}}', b'{"response": {"store_items": []}}'])
+def test_unexpected_tags_are_reported(response):
+    with pytest.raises(SteamResponseError):
+        find_types(response)

@@ -647,6 +647,21 @@ def test_genres_are_added_once_and_never_come_back(library, fetcher, settings, m
     assert again.requested == [CELESTE]
 
 
+def test_a_library_with_genres_only_receives_the_types(library, fetcher, settings):
+    # Dalla 1.4.0: ha tolto "Indie", che non deve tornare.
+    doom = replace(DOOM, categories=("Azione",), genres_added=True)
+    save_games(library, [doom])
+    genres = FakeGenres()
+    MainWindow(library, fetcher, settings, genre_fetcher=genres)
+    assert genres.requested == [doom]
+
+    genres.found.emit(doom, ("Sparatutto",))
+    assert load_games(library)[0].categories == ("Azione", "Sparatutto")
+    again = FakeGenres()
+    MainWindow(library, fetcher, settings, genre_fetcher=again)
+    assert again.requested == []
+
+
 def test_genres_of_a_game_that_changed_are_ignored(library, fetcher, settings, monkeypatch):
     genres = FakeGenres()
     window = MainWindow(library, fetcher, settings, genre_fetcher=genres)

@@ -94,6 +94,12 @@ _ENGLISH = {
     "Steam non ha una copertina per questo gioco": "Steam has no cover for this game",
     "Copertina non scaricata: immagine non valida": "Cover not downloaded: invalid image",
     "risposta di Steam non riconosciuta": "unrecognized response from Steam",
+    # tipi di gioco
+    "Sparatutto": "Shooter",
+    "Horror": "Horror",
+    "Platform": "Platformer",
+    "Rompicapo": "Puzzle",
+    "Picchiaduro": "Fighting",
     # file e avvio
     "File non trovato: {path}": "File not found: {path}",
     "Libreria non leggibile": "Unreadable library",
@@ -106,6 +112,7 @@ _ENGLISH = {
     "il campo 'categories' deve essere un elenco di testi": "the 'categories' field must be a list of texts",
     "il campo 'genres_added' deve essere vero o falso": "the 'genres_added' field must be true or false",
     "il campo 'to_finish' deve essere vero o falso": "the 'to_finish' field must be true or false",
+    "il campo 'types_added' deve essere vero o falso": "the 'types_added' field must be true or false",
     "il campo 'favorite' deve essere vero o falso": "the 'favorite' field must be true or false",
 }
 

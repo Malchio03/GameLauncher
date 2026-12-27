@@ -20,6 +20,9 @@ IMAGES_URL = "https://shared.steamstatic.com/store_item_assets/"
 # ("Free to Play"): questi sono i soli generi di gioco. Il numero non cambia con la lingua.
 _GAME_GENRES = {"1", "2", "3", "4", "9", "18", "23", "25", "28", "29"}
 
+# Le etichette dei giocatori sono ordinate per voti: le ultime descrivono solo un dettaglio del gioco.
+_MAIN_TAGS = 8
+
 _EDITION = re.compile(
     r"( the)?"
     r"( (definitive|complete|enhanced|deluxe|digital deluxe|gold|ultimate|special"
@@ -41,6 +44,15 @@ def details_url(app_id: int) -> str:
         "ids": [{"appid": app_id}],
         "context": {"language": "english", "country_code": "US"},
         "data_request": {"include_assets": True},
+    }
+    return f"{DETAILS_URL}?{urlencode({'input_json': json.dumps(request)})}"
+
+
+def tags_url(app_id: int) -> str:
+    request = {
+        "ids": [{"appid": app_id}],
+        "context": {"language": "english", "country_code": "US"},
+        "data_request": {"include_tag_count": _MAIN_TAGS},
     }
     return f"{DETAILS_URL}?{urlencode({'input_json': json.dumps(request)})}"
 
@@ -93,6 +105,34 @@ def find_genres(response: bytes) -> tuple[str, ...]:
             if genre["id"] in _GAME_GENRES
         )
     except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise SteamResponseError(tr("risposta di Steam non riconosciuta")) from error
+
+
+def _type_names() -> dict[int, str]:
+    """I tipi di gioco che mancano tra i generi ufficiali, dal numero dell'etichetta.
+
+    Per Steam il genere di Call of Duty è solo "Azione".
+    """
+    return {
+        1774: tr("Sparatutto"),
+        1663: tr("Sparatutto"),  # in prima persona
+        3814: tr("Sparatutto"),  # in terza persona
+        1667: tr("Horror"),
+        3978: tr("Horror"),  # di sopravvivenza
+        1625: tr("Platform"),
+        1664: tr("Rompicapo"),
+        1743: tr("Picchiaduro"),
+    }
+
+
+def find_types(response: bytes) -> tuple[str, ...]:
+    """I tipi di gioco ricavati dalle etichette, per esempio ("Sparatutto",)."""
+    try:
+        tags = json.loads(response)["response"]["store_items"][0].get("tags", [])
+        names = _type_names()
+        types = [names[tag["tagid"]] for tag in tags[:_MAIN_TAGS] if tag["tagid"] in names]
+        return tuple(dict.fromkeys(types))  # senza doppioni
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
         raise SteamResponseError(tr("risposta di Steam non riconosciuta")) from error
 
 

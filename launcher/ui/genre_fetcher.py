@@ -11,8 +11,15 @@ class GenreFetcher(SteamFetcher):
     found = Signal(object, object)  # gioco, tupla di generi (vuota se non ne ha)
 
     def _on_app_id(self, app_id: int) -> None:
+        if self._current.genres_added:
+            self._ask_types(app_id, ())  # i generi li ha già: mancano solo i tipi
+            return
         url = steam.genres_url(app_id, current_language())
-        self._get(url, lambda data: self._finish(steam.find_genres(data)))
+        self._get(url, lambda data: self._ask_types(app_id, steam.find_genres(data)))
+
+    def _ask_types(self, app_id: int, genres: tuple[str, ...]) -> None:
+        url = steam.tags_url(app_id)
+        self._get(url, lambda data: self._finish(genres + steam.find_types(data)))
 
     def _on_unknown_game(self) -> None:
         self._finish(())  # Steam non lo conosce: inutile chiederlo a ogni avvio

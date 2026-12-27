@@ -35,6 +35,8 @@ class Game:
     to_finish: bool = False
     # I generi di Steam si aggiungono una volta sola: se ne togli uno, non ritorna.
     genres_added: bool = False
+    # Lo stesso per i tipi, come "Sparatutto", che si cercano dalla versione 1.6.0.
+    types_added: bool = False
     id: str = field(default_factory=lambda: uuid4().hex)
 
     def __post_init__(self) -> None:
@@ -57,6 +59,8 @@ class Game:
             raise ValueError(tr("il campo 'to_finish' deve essere vero o falso"))
         if not isinstance(self.genres_added, bool):
             raise ValueError(tr("il campo 'genres_added' deve essere vero o falso"))
+        if not isinstance(self.types_added, bool):
+            raise ValueError(tr("il campo 'types_added' deve essere vero o falso"))
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -75,6 +79,7 @@ class Game:
             favorite=data.get("favorite", False),
             to_finish=data.get("to_finish", False),
             genres_added=data.get("genres_added", False),
+            types_added=data.get("types_added", False),
         )
         return written_to_finish(game)
 
