@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QPoint, QSettings, QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -26,8 +27,11 @@ from launcher.stores import Installed, find_installed, only_new
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.game_dialog import GameDialog
+from launcher.ui.icons import home_icon
 from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import Intro
+from launcher.ui.key_hints import Hint, Key, KeyHints
+from launcher.ui.library_view import ALL, LibraryView
 from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.stars import lasting_stars
 
@@ -41,6 +45,16 @@ STYLE = """
 }
 #content QLineEdit:focus, #content QPushButton:focus { border-color: #5b9dff; }
 #content QPushButton:hover { background: #2c2c2c; }
+#content QPushButton#back { font-size: 18px; padding: 2px 14px 5px; }
+#content QPushButton#home { padding: 6px 13px; }
+#sidebar { background: #0c0c0c; color: #c8c8c8; border: none; padding: 4px 10px; font-size: 14px; }
+#sidebar::item { padding: 7px 6px; border: none; }
+#sidebar::item:selected { background: #262626; color: white; }
+#gridArea, #gridArea > QWidget > QWidget { background: black; }
+#gridArea QScrollBar:vertical { background: black; width: 10px; }
+#gridArea QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; min-height: 30px; }
+#gridArea QScrollBar::add-line, #gridArea QScrollBar::sub-line { height: 0; }
+#gridArea QScrollBar::add-page, #gridArea QScrollBar::sub-page { background: none; }
 """
 
 
@@ -63,6 +77,8 @@ class MainWindow(QMainWindow):
         self._fetcher.failed.connect(self._on_cover_failed)
         self._notes: dict[str, str] = {}
         self._games = load_games(library_path)
+        # La sezione aperta nel carosello, o None se mostra tutti i giochi.
+        self._section: str | None = None
 
         self.setWindowTitle("Game Launcher")
         self.resize(1120, 680)
@@ -76,6 +92,18 @@ class MainWindow(QMainWindow):
         self.search_edit.setMaximumWidth(260)
         self.search_edit.textChanged.connect(self._refresh)
 
+        self.library_button = QPushButton()
+        self.library_button.clicked.connect(self._show_library)
+
+        self.home_button = QPushButton(home_icon(), "")
+        self.home_button.setObjectName("home")
+        self.home_button.setIconSize(QSize(18, 18))
+        self.home_button.clicked.connect(self._show_home)
+
+        self.back_button = QPushButton("←")
+        self.back_button.setObjectName("back")
+        self.back_button.clicked.connect(self._go_back)
+
         self.import_button = QPushButton()
         self.import_button.clicked.connect(self._import_games)
 
@@ -88,17 +116,30 @@ class MainWindow(QMainWindow):
         self.carousel = Carousel()
         self.carousel.launch_requested.connect(self._play)
         self.carousel.menu_requested.connect(self._show_menu)
-        self.search_edit.returnPressed.connect(self.carousel.setFocus)
 
-        self.hints = QLabel()
-        self.hints.setContentsMargins(24, 0, 24, 0)
-        self.hints.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.library = LibraryView()
+        self.library.launch_requested.connect(self._play)
+        self.library.menu_requested.connect(self._show_menu)
+        self.library.section_requested.connect(self._open_section)
+
+        # Una vista alla volta: il carosello oppure le categorie.
+        self.views = QStackedWidget()
+        self.views.addWidget(self.carousel)
+        self.views.addWidget(self.library)
+        self.search_edit.returnPressed.connect(
+            lambda: self.views.currentWidget().setFocus()
+        )
+
+        self.hints = KeyHints()
 
         top_bar = QHBoxLayout()
         top_bar.setContentsMargins(24, 0, 24, 0)
+        top_bar.addWidget(self.home_button)
+        top_bar.addWidget(self.back_button)
         top_bar.addWidget(self.heading)
         top_bar.addStretch()
         top_bar.addWidget(self.search_edit, stretch=1)
+        top_bar.addWidget(self.library_button)
         top_bar.addWidget(self.import_button)
         top_bar.addWidget(self.add_button)
         top_bar.addWidget(self.settings_button)
@@ -109,7 +150,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 18, 0, 14)  # il carosello arriva ai bordi
         layout.addLayout(top_bar)
-        layout.addWidget(self.carousel, stretch=1)
+        layout.addWidget(self.views, stretch=1)
         layout.addWidget(self.hints)
         self.setCentralWidget(content)
 
@@ -124,7 +165,7 @@ class MainWindow(QMainWindow):
         self.intro.hide()
 
         self._retranslate()
-        self.carousel.setFocus()
+        self._show_home()
         for game in self._games:
             self._request_cover(game)
 
@@ -141,7 +182,6 @@ class MainWindow(QMainWindow):
 
     def _retranslate(self) -> None:
         """Riscrive tutti i testi fissi nella lingua attuale."""
-        self.heading.setText(tr("I miei giochi"))
         self.search_edit.setPlaceholderText(tr("Cerca un gioco…"))
         self.import_button.setText(tr("Importa giochi"))
         self.import_button.setToolTip(
@@ -149,8 +189,71 @@ class MainWindow(QMainWindow):
         )
         self.add_button.setText(tr("Aggiungi gioco"))
         self.settings_button.setText(tr("Impostazioni"))
-        self.hints.setText(tr("← →  Scorri      Invio  Avvia      Tasto destro  Opzioni"))
+        self.library_button.setText(tr("Categorie"))
+        self.home_button.setToolTip(tr("Torna a tutti i giochi"))
         self._refresh()
+
+    # --- viste -----------------------------------------------------------
+
+    def _show_home(self) -> None:
+        """Il carosello iniziale, con tutti i giochi."""
+        self._show_view(self.carousel, section=None)
+
+    def _show_library(self) -> None:
+        self._show_view(self.library, section=None)
+
+    def _open_section(self, key: str) -> None:
+        """Il carosello con i soli giochi di una sezione."""
+        if key == ALL:
+            self._show_home()
+            return
+        self._show_view(self.carousel, section=key)
+        self.carousel.select(0)
+
+    def _go_back(self) -> None:
+        """Un passo indietro: sezione, categorie, carosello iniziale."""
+        if self._section:
+            self._show_library()
+        else:
+            self._show_home()
+
+    def _show_view(self, view: QWidget, section: str | None) -> None:
+        self._section = section
+        self.views.setCurrentWidget(view)
+        self._refresh()
+        view.setFocus()
+
+    def _update_navigation(self) -> None:
+        """Titolo, pulsanti e suggerimenti adatti a ciò che si sta guardando."""
+        in_library = self.views.currentWidget() is self.library
+        at_home = not in_library and not self._section
+        self.home_button.setVisible(self._section is not None)
+        self.back_button.setVisible(not at_home)
+        self.library_button.setVisible(at_home)
+        self.heading.setText(
+            self.library.title_of(self._section) if self._section else tr("I miei giochi")
+        )
+        back = tr("Torna al carosello") if in_library else tr("Torna alle categorie")
+        self.back_button.setToolTip(back)
+
+        arrows = (Key.LEFT, Key.RIGHT)
+        if in_library:
+            arrows = (Key.LEFT, Key.UP, Key.DOWN, Key.RIGHT)
+        hints = [
+            Hint(arrows, tr("Scorri")),
+            Hint((Key.ENTER,), tr("Avvia")),
+            Hint((Key.RIGHT_CLICK,), tr("Opzioni")),
+        ]
+        if not at_home:
+            hints.append(Hint((Key.ESCAPE,), back))
+        self.hints.set_hints(hints)
+
+    def keyPressEvent(self, event) -> None:
+        """Riceve i tasti che le viste non usano."""
+        if event.key() == Qt.Key.Key_Escape:
+            self._go_back()
+        else:
+            super().keyPressEvent(event)
 
     def _open_settings(self) -> None:
         current = self._settings.value("language", AUTOMATIC)
@@ -175,11 +278,19 @@ class MainWindow(QMainWindow):
             )
 
     def _refresh(self) -> None:
-        """Mostra nel carosello i giochi che corrispondono alla ricerca."""
+        """Aggiorna le due viste con i giochi che corrispondono alla ricerca."""
         query = self.search_edit.text().strip().casefold()
-        visible = [game for game in self._games if query in game.name.casefold()]
+        self.library.set_games(self._games, query)
+        if self._section and not self.library.games_in(self._section):
+            # L'ultimo gioco della sezione è stato tolto: non c'è più niente da scorrere.
+            self._section = None
+            self.views.setCurrentWidget(self.library)
+        self._update_navigation()
+
+        games = self.library.games_in(self._section or ALL)
+        visible = [game for game in games if query in game.name.casefold()]
         self.carousel.set_games(
-            sorted(visible, key=lambda game: game.name.casefold()),
+            visible,
             empty_message=(
                 tr("Nessun gioco corrisponde alla ricerca.")
                 if self._games
@@ -187,11 +298,22 @@ class MainWindow(QMainWindow):
             ),
         )
 
+    def _show_all(self) -> None:
+        """Toglie ricerca e categoria: potrebbero nascondere un gioco appena aggiunto."""
+        self.search_edit.clear()
+        self.library.show_all()
+        if self._section:
+            self._show_home()
+
     # --- azioni sui giochi -----------------------------------------------
 
     def _show_menu(self, game: Game, position: QPoint) -> None:
         menu = QMenu(self)
         menu.addAction(tr("Avvia"), lambda: self._play(game))
+        menu.addAction(
+            tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti"),
+            lambda: self._toggle_favorite(game),
+        )
         menu.addAction(tr("Modifica…"), lambda: self._edit_game(game))
         menu.addAction(tr("Rimuovi dalla libreria…"), lambda: self._remove_game(game))
         menu.exec(position)
@@ -202,13 +324,19 @@ class MainWindow(QMainWindow):
         except LaunchError as error:
             QMessageBox.warning(self, tr("Impossibile avviare {name}", name=game.name), str(error))
 
+    def _toggle_favorite(self, game: Game) -> None:
+        current = self._current_version(game)
+        if current:
+            self._replace_game(replace(current, favorite=not current.favorite))
+
     def _add_game(self) -> None:
         dialog = GameDialog(self)
         if dialog.exec():
             game = dialog.game()
             if self._save([*self._games, game]):
-                self.search_edit.clear()
+                self._show_all()
                 self.carousel.select_game(game.id)
+                self.library.select_game(game.id)
                 self._request_cover(game)
 
     def _import_games(self) -> None:
@@ -232,7 +360,7 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             chosen = dialog.chosen()
             if self._save([*self._games, *chosen]):
-                self.search_edit.clear()
+                self._show_all()
                 for game in chosen:
                     self._request_cover(game)
 
@@ -277,13 +405,25 @@ class MainWindow(QMainWindow):
             self._set_note(game, None)
 
     def _on_cover_found(self, game: Game, cover: str) -> None:
-        if self._current_version(game) == game:
-            self._set_note(game, None)
-            self._replace_game(replace(game, cover=cover))
+        current = self._same_request(game)
+        if current:
+            self._set_note(current, None)
+            self._replace_game(replace(current, cover=cover))
 
     def _on_cover_failed(self, game: Game, reason: str) -> None:
-        if self._current_version(game) == game:
+        if self._same_request(game):
             self._set_note(game, reason)
+
+    def _same_request(self, game: Game) -> Game | None:
+        """Il gioco com'è ora, se la copertina chiesta allora gli serve ancora.
+
+        Preferiti e categorie possono essere cambiati nell'attesa: non contano.
+        """
+        current = self._current_version(game)
+        if current is None:
+            return None
+        asked = (game.name, game.executable, game.cover)
+        return current if (current.name, current.executable, current.cover) == asked else None
 
     def _is_downloaded(self, cover: str | None) -> bool:
         return cover is not None and Path(cover).parent == self._fetcher.covers_dir

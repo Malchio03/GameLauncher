@@ -13,6 +13,7 @@ def test_saved_games_are_read_back_identical(tmp_path):
     games = [
         Game(name="Pokémon", executable=r"C:\Giochi\Pokémon\game.exe"),
         Game(name="Doom", executable="/games/doom", cover="/covers/doom.png"),
+        Game(name="Hades", executable="h", categories=("Azione", "Da finire"), favorite=True),
     ]
 
     save_games(path, games)
@@ -30,6 +31,9 @@ def test_saved_games_are_read_back_identical(tmp_path):
         '{"version": 1, "games": [{"id": "1", "name": "Senza file"}]}',
         '{"version": 1, "games": [{"id": "1", "name": "", "executable": "x"}]}',
         '{"version": 1, "games": ["testo"]}',
+        '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "categories": "Horror"}]}',
+        '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "categories": [""]}]}',
+        '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "favorite": "no"}]}',
     ],
 )
 def test_invalid_library_is_reported_and_left_untouched(tmp_path, content):
@@ -55,3 +59,11 @@ def test_failed_save_keeps_the_previous_library(tmp_path, monkeypatch):
         save_games(path, [])
 
     assert load_games(path) == original
+
+
+def test_library_saved_before_categories_still_opens(tmp_path):
+    path = tmp_path / "library.json"
+    path.write_text(
+        '{"version": 1, "games": [{"id": "1", "name": "Doom", "executable": "x", "cover": null}]}'
+    )
+    assert load_games(path) == [Game(id="1", name="Doom", executable="x")]

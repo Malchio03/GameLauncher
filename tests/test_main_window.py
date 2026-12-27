@@ -1,12 +1,15 @@
 import pytest
-from PySide6.QtCore import QObject, QSettings, Signal
+from PySide6.QtCore import QObject, QSettings, Qt, Signal
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMessageBox
 
+from launcher.i18n import set_language
 from launcher.models import Game
 from launcher.platforms import LaunchError
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import Installed
 from launcher.ui import main_window
+from launcher.ui.key_hints import MARGIN, Key
 from launcher.ui.main_window import MainWindow
 
 DOOM = Game(name="Doom", executable="doom.exe", cover="/mie/doom.png")
@@ -268,3 +271,151 @@ def test_language_changes_immediately_and_is_remembered(
     assert window._notes == {ZELDA.id: "Looking for the cover…"}
     saved = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     assert saved.value("language") == "en"
+
+
+@pytest.fixture
+def sorted_library(library):
+    games = [
+        Game(name="Alien", executable="a", cover="/a", categories=("Horror", "Da finire")),
+        Game(name="Doom", executable="d", cover="/d", categories=("horror",), favorite=True),
+        Game(name="Celeste", executable="c", cover="/c"),
+    ]
+    save_games(library, games)
+    return games
+
+
+def titles(window):
+    return {
+        section.title: [game.name for game in section.games]
+        for section in window.library.grid.sections()
+    }
+
+
+def visible_buttons(window):
+    buttons = {
+        "casa": window.home_button,
+        "indietro": window.back_button,
+        "categorie": window.library_button,
+    }
+    return [name for name, button in buttons.items() if not button.isHidden()]
+
+
+def test_from_a_section_you_can_go_home_or_back(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings)
+    assert visible_buttons(window) == ["categorie"]
+    window.library_button.click()
+    assert window.views.currentWidget() is window.library
+    assert visible_buttons(window) == ["indietro"]
+
+    heading = window.library.grid._headings[1]
+    assert heading.text == "HORROR  →"
+    QTest.mouseClick(
+        window.library.grid, Qt.MouseButton.LeftButton, pos=heading.rect.center()
+    )
+    assert window.views.currentWidget() is window.carousel
+    assert names(window) == ["Alien", "Doom"]
+    assert window.heading.text() == "Horror"
+    assert visible_buttons(window) == ["casa", "indietro"]
+
+    window.home_button.click()
+    assert names(window) == ["Alien", "Celeste", "Doom"]
+    assert window.heading.text() == "I miei giochi"
+    assert visible_buttons(window) == ["categorie"]
+
+
+def test_escape_goes_back_one_step_at_a_time(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings)
+    window._show_library()
+    window._open_section("category:horror")
+
+    QTest.keyClick(window.carousel, Qt.Key.Key_Escape)
+    assert window.views.currentWidget() is window.library
+    QTest.keyClick(window.library.grid, Qt.Key.Key_Escape)
+    assert window.views.currentWidget() is window.carousel
+    assert len(names(window)) == 3
+
+
+def test_empty_section_returns_to_the_categories(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings)
+    window._open_section("favorites")
+    assert names(window) == ["Doom"]
+
+    window._toggle_favorite(sorted_library[1])
+
+    assert window.views.currentWidget() is window.library
+    assert visible_buttons(window) == ["indietro"]
+
+
+def test_game_added_from_a_section_is_visible(
+    library, fetcher, settings, sorted_library, monkeypatch
+):
+    monkeypatch.setattr(main_window, "GameDialog", fake_dialog(ZELDA))
+    window = MainWindow(library, fetcher, settings)
+    window._open_section("category:horror")
+
+    window._add_game()
+
+    assert window.carousel.current_game() == ZELDA
+    assert window.heading.text() == "I miei giochi"
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_hints_follow_the_view_and_fit_the_smallest_window(
+    library, fetcher, settings, language
+):
+    set_language(language)
+    window = MainWindow(library, fetcher, settings)
+
+    def keys():
+        return [hint.keys for hint in window.hints.hints()]
+
+    home = [(Key.LEFT, Key.RIGHT), (Key.ENTER,), (Key.RIGHT_CLICK,)]
+    assert keys() == home
+
+    window._show_library()
+    assert keys()[0] == (Key.LEFT, Key.UP, Key.DOWN, Key.RIGHT)
+    assert keys()[-1] == (Key.ESCAPE,)
+    assert window.hints.sizeHint().width() - MARGIN <= window.minimumSizeHint().width()
+
+
+def test_search_works_in_both_views(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings)
+    window.search_edit.setText("ali")
+    assert names(window) == ["Alien"]
+    assert titles(window) == {"Da finire": ["Alien"], "Horror": ["Alien"]}
+
+
+def test_favorite_is_saved_and_updates_the_view(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings)
+    window.library.choose("favorites")
+    assert titles(window) == {"Preferiti": ["Doom"]}
+
+    window._toggle_favorite(sorted_library[1])
+
+    assert not load_games(library)[1].favorite
+    assert titles(window) == {}
+    assert "Nessun preferito" in window.library.grid.accessibleName()
+
+
+def test_new_game_is_visible_in_both_views(
+    library, fetcher, settings, sorted_library, monkeypatch
+):
+    monkeypatch.setattr(main_window, "GameDialog", fake_dialog(ZELDA))
+    window = MainWindow(library, fetcher, settings)
+    window.library.choose("category:horror")
+
+    window._add_game()
+
+    assert window.carousel.current_game() == ZELDA
+    assert window.library.grid.current_cell().game == ZELDA
+
+
+def test_cover_arrives_after_marking_the_game_as_favorite(library, fetcher, settings):
+    save_games(library, [ZELDA])
+    window = MainWindow(library, fetcher, settings)
+    window._toggle_favorite(ZELDA)
+
+    fetcher.found.emit(ZELDA, "/scaricate/1.jpg")
+
+    saved = load_games(library)[0]
+    assert (saved.favorite, saved.cover) == (True, "/scaricate/1.jpg")

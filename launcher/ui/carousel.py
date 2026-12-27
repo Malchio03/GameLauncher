@@ -16,6 +16,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap, QTransform
 from PySide6.QtWidgets import QWidget
 
+from launcher.i18n import tr
 from launcher.models import Game
 from launcher.ui.covers import COVER_SIZE, cover_with_reflection
 from launcher.ui.intro import Star
@@ -127,8 +128,9 @@ class Carousel(QWidget):
 
     def _move_stars(self) -> None:
         # Mentre si gioca la finestra non è attiva: le stelle si fermano, per non
-        # togliere risorse al gioco, e poi riprendono da dove erano.
-        if self.isActiveWindow():
+        # togliere risorse al gioco, e poi riprendono da dove erano. Lo stesso vale
+        # quando si guarda la vista a categorie.
+        if self.isActiveWindow() and self.isVisible():
             self._stars_seconds += STARS_INTERVAL_MS / 1000
             self.update()
 
@@ -245,10 +247,17 @@ class Carousel(QWidget):
 
         painter.setPen(QColor("#9a9a9a"))
         painter.setFont(_font(14))
-        details = f"{self._index + 1} / {len(self._games)}"
+        parts = [f"{self._index + 1} / {len(self._games)}"]
+        if game.favorite:
+            parts.append(tr("Preferito"))
+        parts += game.categories
         if note := self._notes.get(game.id):
-            details += f"  ·  {note}"
-        painter.drawText(QRect(24, bottom - 48, self.width() - 48, 24), center, details)
+            parts.append(note)
+        details_area = QRect(24, bottom - 48, self.width() - 48, 24)
+        details = painter.fontMetrics().elidedText(
+            "  ·  ".join(parts), Qt.TextElideMode.ElideRight, details_area.width()
+        )
+        painter.drawText(details_area, center, details)
 
     def _pixmap(self, game: Game) -> QPixmap:
         # Game è immutabile, quindi può fare da chiave: se cambia la copertina

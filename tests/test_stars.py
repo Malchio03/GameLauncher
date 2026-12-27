@@ -45,6 +45,7 @@ def test_stars_are_behind_the_covers(carousel, stars):
 def test_stars_move_only_while_the_window_is_active(carousel, stars, monkeypatch, active):
     monkeypatch.setattr(carousel, "isActiveWindow", lambda: active)
     carousel.set_stars(stars)
+    carousel.show()
     carousel._move_stars()
     assert (carousel._stars_seconds > 0) is active
 

@@ -24,6 +24,7 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 
 - Carosello di copertine in prospettiva, con riflessi e stelle che fluttuano
 - Copertine cercate da sole in base al nome, oppure scelte da te
+- Vista **Categorie**, con i giochi divisi in sezioni scelte da te e i preferiti
 - Ricerca, modifica e rimozione dei giochi (i file del gioco non vengono mai toccati)
 - Animazione iniziale con un pianeta di stelle
 - Interfaccia in italiano e in inglese: segue la lingua del sistema, oppure la scegli in **Impostazioni**
@@ -79,7 +80,9 @@ python3 -m venv .venv
 |---|---|
 | ← → o rotella | Scorri i giochi |
 | Invio o doppio clic | Avvia |
-| Tasto destro | Avvia, modifica, rimuovi |
+| Tasto destro | Avvia, preferiti, modifica, rimuovi |
+| Clic sul titolo di una categoria | Scorri solo i suoi giochi |
+| Esc | Torna indietro |
 | Ctrl+F (Cmd+F su Mac) | Cerca |
 | F11 (Ctrl+Cmd+F su Mac) | Schermo intero |
 | Un tasto o un clic | Salta l'animazione iniziale |
@@ -129,6 +132,7 @@ My desktop was full of `.exe` files, and my games were split between Steam and E
 
 - Cover carousel in perspective, with reflections and floating stars
 - Covers found automatically from the game's name, or chosen by you
+- **Categories** view, with your games grouped into your own sections, plus favorites
 - Search, edit and remove games (the game's own files are never touched)
 - Opening animation with a planet made of stars
 - No account: your library stays on your computer
@@ -183,7 +187,9 @@ python3 -m venv .venv
 |---|---|
 | ← → or mouse wheel | Browse games |
 | Enter or double click | Launch |
-| Right click | Launch, edit, remove |
+| Right click | Launch, favorites, edit, remove |
+| Click a category's title | Browse only its games |
+| Esc | Go back |
 | Ctrl+F (Cmd+F on Mac) | Search |
 | F11 (Ctrl+Cmd+F on Mac) | Full screen |
 | Any key or click | Skip the opening animation |

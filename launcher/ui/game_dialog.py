@@ -13,6 +13,16 @@ from PySide6.QtWidgets import (
 from launcher.i18n import tr
 from launcher.models import Game
 
+def split_categories(text: str) -> tuple[str, ...]:
+    """Da "Horror, da finire, horror" a ("Horror", "da finire")."""
+    unique: dict[str, str] = {}
+    for part in text.split(","):
+        category = part.strip()
+        if category:
+            unique.setdefault(category.casefold(), category)
+    return tuple(unique.values())
+
+
 class GameDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, game: Game | None = None) -> None:
         super().__init__(parent)
@@ -24,6 +34,9 @@ class GameDialog(QDialog):
         self.executable_edit = QLineEdit(game.executable if game else "")
         self.cover_edit = QLineEdit((game.cover or "") if game else "")
         self.cover_edit.setPlaceholderText(tr("Vuota: la cerca da solo in base al nome"))
+
+        self.categories_edit = QLineEdit(", ".join(game.categories) if game else "")
+        self.categories_edit.setPlaceholderText(tr("Separate da virgole: Horror, Da finire"))
 
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -42,6 +55,7 @@ class GameDialog(QDialog):
         layout.addRow(
             tr("Copertina"), self._with_browse(self.cover_edit, self._browse_cover)
         )
+        layout.addRow(tr("Categorie"), self.categories_edit)
         layout.addRow(self.buttons)
 
         self.name_edit.textChanged.connect(self._update_save_button)
@@ -53,12 +67,19 @@ class GameDialog(QDialog):
         name = self.name_edit.text().strip()
         executable = self.executable_edit.text().strip()
         cover = self.cover_edit.text().strip() or None
+        categories = split_categories(self.categories_edit.text())
 
         # se stiamo modificando un gioco esistente, utilizziamo replace()
         if self._original:
-         return replace(self._original, name=name, executable=executable, cover=cover)
+            return replace(
+                self._original,
+                name=name,
+                executable=executable,
+                cover=cover,
+                categories=categories,
+            )
         
-        return Game(name=name, executable=executable, cover=cover)
+        return Game(name=name, executable=executable, cover=cover, categories=categories)
     
     def _with_browse(self, edit: QLineEdit, on_click) -> QWidget:
         button = QPushButton(tr("Sfoglia…"))
