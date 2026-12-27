@@ -21,9 +21,11 @@ from PySide6.QtWidgets import (
 from launcher.models import Game
 from launcher.platforms import LaunchError, launch_game
 from launcher.storage import LibraryError, load_games, save_games
+from launcher.stores import Installed, find_installed, only_new
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.game_dialog import GameDialog
+from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import Intro
 from launcher.ui.stars import lasting_stars
 
@@ -46,10 +48,12 @@ class MainWindow(QMainWindow):
         library_path: Path,
         cover_fetcher: CoverFetcher,
         launch: Callable[[str], None] = launch_game,
+        find_installed: Callable[[], Installed] = find_installed,
     ) -> None:
         super().__init__()
         self._library_path = library_path
         self._launch = launch
+        self._find_installed = find_installed
         self._fetcher = cover_fetcher
         self._fetcher.found.connect(self._on_cover_found)
         self._fetcher.failed.connect(self._on_cover_failed)
@@ -68,6 +72,10 @@ class MainWindow(QMainWindow):
         self.search_edit.setMaximumWidth(260)
         self.search_edit.textChanged.connect(self._refresh)
 
+        import_button = QPushButton("Importa giochi")
+        import_button.setToolTip("Cerca i giochi installati con Steam ed Epic Games")
+        import_button.clicked.connect(self._import_games)
+
         add_button = QPushButton("Aggiungi gioco")
         add_button.clicked.connect(self._add_game)
 
@@ -85,6 +93,7 @@ class MainWindow(QMainWindow):
         top_bar.addWidget(heading)
         top_bar.addStretch()
         top_bar.addWidget(self.search_edit, stretch=1)
+        top_bar.addWidget(import_button)
         top_bar.addWidget(add_button)
 
         content = QWidget()
@@ -132,7 +141,7 @@ class MainWindow(QMainWindow):
             empty_message=(
                 "Nessun gioco corrisponde alla ricerca."
                 if self._games
-                else "La libreria è vuota: premi «Aggiungi gioco» per iniziare."
+                else "La libreria è vuota: premi «Importa giochi» o «Aggiungi gioco»."
             ),
         )
 
@@ -159,6 +168,31 @@ class MainWindow(QMainWindow):
                 self.search_edit.clear()
                 self.carousel.select_game(game.id)
                 self._request_cover(game)
+
+    def _import_games(self) -> None:
+        """Propone i giochi di Steam ed Epic che non sono ancora in libreria."""
+        found = self._find_installed()
+        note = ""
+        if found.unreadable:
+            names = ", ".join(path.name for path in found.unreadable)
+            note = f"File non leggibili: {names}"
+        new = only_new(found.games, self._games)
+        if not new:
+            message = (
+                "I giochi di Steam ed Epic Games sono già tutti in libreria."
+                if found.games
+                else "Non ho trovato giochi installati con Steam o Epic Games."
+            )
+            QMessageBox.information(self, "Importa giochi", f"{message}\n{note}".strip())
+            return
+
+        dialog = ImportDialog(self, new, note)
+        if dialog.exec():
+            chosen = dialog.chosen()
+            if self._save([*self._games, *chosen]):
+                self.search_edit.clear()
+                for game in chosen:
+                    self._request_cover(game)
 
     def _edit_game(self, game: Game) -> None:
         # Nel frattempo può essere arrivata la copertina: si parte dai dati attuali.

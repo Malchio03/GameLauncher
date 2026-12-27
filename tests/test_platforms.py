@@ -36,6 +36,24 @@ def test_windows_starts_the_game_in_its_own_folder(executable, monkeypatch):
     assert calls == [(executable, executable.parent)]
 
 
+@pytest.mark.parametrize(
+    "address", ["steam://rungameid/620", "com.epicgames.launcher://apps/a%3Ab%3Ac?x=1"]
+)
+def test_store_address_is_opened_unchanged(address, monkeypatch):
+    calls = []
+    monkeypatch.setattr(platforms.sys, "platform", "win32")
+    monkeypatch.setattr(os, "startfile", calls.append, raising=False)
+
+    launch_game(address)
+
+    assert calls == [address]
+
+
+def test_other_addresses_are_refused():
+    with pytest.raises(LaunchError, match="File non trovato"):
+        launch_game("https://example.com")
+
+
 def test_windows_error_becomes_a_launch_error(executable, monkeypatch):
     def refuse(path, cwd):
         raise OSError("operazione annullata dall'utente")

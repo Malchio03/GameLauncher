@@ -65,3 +65,8 @@ def test_invalid_image_is_not_saved(run, tmp_path):
     events = run([DOOM], b"<html>")
     assert "non valida" in events[0][1]
     assert not (tmp_path / "covers").exists()
+
+
+def test_steam_game_is_not_searched_by_name(run, tmp_path):
+    game = Game(name="Nome cambiato", executable="steam://rungameid/9")
+    assert run([game], picture()) == [(game, str(tmp_path / "covers" / "9.jpg"))]

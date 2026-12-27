@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QMessageBox
 from launcher.models import Game
 from launcher.platforms import LaunchError
 from launcher.storage import LibraryError, load_games, save_games
+from launcher.stores import Installed
 from launcher.ui import main_window
 from launcher.ui.main_window import MainWindow
 
@@ -187,3 +188,49 @@ def test_some_stars_keep_floating_after_the_intro(library, fetcher):
     window.intro.finished.emit()
 
     assert window.carousel._stars_timer.isActive()
+
+
+def test_imported_games_are_saved_and_get_their_covers(library, fetcher, monkeypatch):
+    portal = Game(name="Portal 2", executable="steam://rungameid/620")
+    hades = Game(name="Hades", executable="steam://rungameid/1145360")
+    doom = Game(name="DOOM", executable="steam://rungameid/2280")  # già in libreria
+    proposed = []
+
+    class FakeDialog:
+        def __init__(self, parent, games, note):
+            proposed.extend(games)
+
+        def exec(self):
+            return True
+
+        def chosen(self):
+            return [portal]
+
+    monkeypatch.setattr(main_window, "ImportDialog", FakeDialog)
+    window = MainWindow(
+        library, fetcher, find_installed=lambda: Installed([portal, hades, doom])
+    )
+
+    window._import_games()
+
+    assert proposed == [portal, hades]
+    assert load_games(library) == [DOOM, CELESTE, portal]
+    assert fetcher.requested == [portal]
+
+
+@pytest.mark.parametrize(
+    ("found", "expected"),
+    [([], "Non ho trovato"), ([Game(name="doom", executable="steam://rungameid/1")], "già")],
+)
+def test_import_explains_when_there_is_nothing_to_add(
+    library, fetcher, monkeypatch, tmp_path, found, expected
+):
+    messages = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: messages.append(args[2]))
+    result = Installed(found, [tmp_path / "rotto.acf"])
+    window = MainWindow(library, fetcher, find_installed=lambda: result)
+
+    window._import_games()
+
+    assert expected in messages[0] and "rotto.acf" in messages[0]
+    assert load_games(library) == [DOOM, CELESTE]

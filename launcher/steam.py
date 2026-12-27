@@ -47,7 +47,7 @@ def find_app_id(name: str, response: bytes) -> int | None:
     """
     try:
         items = [(item["id"], item["name"]) for item in json.loads(response)["items"]]
-        for simplify in (_normalize, _without_edition):
+        for simplify in (normalize, _without_edition):
             wanted = simplify(name)
             for app_id, title in items:
                 if wanted and simplify(title) == wanted:
@@ -69,7 +69,7 @@ def find_cover_url(response: bytes) -> str | None:
         raise SteamResponseError("risposta di Steam non riconosciuta") from error
 
 
-def _normalize(title: str) -> str:
+def normalize(title: str) -> str:
     """Toglie le differenze che non contano: maiuscole, accenti, punteggiatura."""
     title = re.sub(r"[™®©'’]", "", title).replace("&", " and ")
     decomposed = unicodedata.normalize("NFKD", title.casefold())
@@ -78,7 +78,7 @@ def _normalize(title: str) -> str:
 
 
 def _without_edition(title: str) -> str:
-    title = _normalize(title)
+    title = normalize(title)
     while (shorter := _EDITION.sub("", title)) != title:
         title = shorter
     return title

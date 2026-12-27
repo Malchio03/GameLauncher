@@ -67,10 +67,8 @@ python3 -m venv .venv
 
 ### Aggiungere i giochi
 
-I giochi si aggiungono a mano: premi **Aggiungi gioco**, scegli il file e controlla il nome, che serve a trovare la copertina.
-
-- **Giochi sparsi:** scegli il loro `.exe`.
-- **Steam ed Epic Games:** crea dal loro launcher il collegamento sul desktop e scegli quello. L'importazione automatica non c'è ancora.
+- **Steam ed Epic Games:** premi **Importa giochi** e scegli quali aggiungere tra quelli installati. I giochi già in libreria non vengono riproposti.
+- **Giochi sparsi:** premi **Aggiungi gioco**, scegli il loro `.exe` e controlla il nome, che serve a trovare la copertina.
 
 ### Comandi
 
@@ -87,7 +85,7 @@ I giochi si aggiungono a mano: premi **Aggiungi gioco**, scegli il file e contro
 
 La libreria e le copertine scaricate stanno in `%APPDATA%\game-launcher\` su Windows e in `~/Library/Application Support/game-launcher/` su macOS.
 
-Per trovare le copertine, il **nome** dei giochi che non ne hanno una viene inviato alla ricerca pubblica di Steam. Percorsi e altri dati non vengono inviati.
+Per trovare le copertine, il **nome** dei giochi che non ne hanno una (o il loro codice Steam, se importati) viene inviato a Steam. Percorsi e altri dati non vengono inviati.
 
 ### Sviluppo
 
@@ -103,6 +101,7 @@ Installa `requirements-dev.txt` al posto di `requirements.txt`, poi esegui i tes
 | `storage.py` | salvataggio della libreria |
 | `platforms.py` | avvio dei giochi, diverso per ogni sistema |
 | `steam.py` | scelta della copertina giusta |
+| `stores.py` | ricerca dei giochi installati con Steam ed Epic |
 | `ui/` | finestra, carosello, animazioni |
 
 Ho creato questo progetto per imparare, con l'aiuto di Claude Opus 5.6.
@@ -170,10 +169,8 @@ python3 -m venv .venv
 
 ### Adding games
 
-Games are added by hand: press **Aggiungi gioco** (Add game), choose the file and check the name, which is used to find the cover.
-
-- **Standalone games:** choose their `.exe`.
-- **Steam and Epic Games:** create a desktop shortcut from their launcher and choose that. There is no automatic import yet.
+- **Steam and Epic Games:** press **Importa giochi** (Import games) and pick which installed games to add. Games already in your library are not offered again.
+- **Standalone games:** press **Aggiungi gioco** (Add game), choose their `.exe` and check the name, which is used to find the cover.
 
 ### Controls
 
@@ -190,7 +187,7 @@ Games are added by hand: press **Aggiungi gioco** (Add game), choose the file an
 
 Your library and the downloaded covers are stored in `%APPDATA%\game-launcher\` on Windows and in `~/Library/Application Support/game-launcher/` on macOS.
 
-To find covers, the **name** of each game without one is sent to Steam's public search. Paths and other data are not sent.
+To find covers, the **name** of each game without one (or its Steam ID, if imported) is sent to Steam. Paths and other data are not sent.
 
 ### Development
 
@@ -206,6 +203,7 @@ Install `requirements-dev.txt` instead of `requirements.txt`, then run the tests
 | `storage.py` | saving the library |
 | `platforms.py` | launching games, different on each system |
 | `steam.py` | choosing the right cover |
+| `stores.py` | finding games installed with Steam and Epic |
 | `ui/` | window, carousel, animations |
 
 I made this project to learn, with the help of Claude Opus 5.6.

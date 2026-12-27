@@ -10,6 +10,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequ
 
 from launcher import steam
 from launcher.models import Game
+from launcher.stores import steam_app_id
 
 TIMEOUT_MS = 15_000
 
@@ -32,8 +33,13 @@ class CoverFetcher(QObject):
 
     def _start_next(self) -> None:
         self._current = self._queue.popleft() if self._queue else None
-        if self._current:
+        if self._current is None:
+            return
+        app_id = steam_app_id(self._current.executable)
+        if app_id is None:
             self._get(steam.search_url(self._current.name), self._on_search)
+        else:
+            self._request_details(app_id)  # l'id è già noto: niente ricerca per nome
 
     def _get(self, url: str, on_data: Callable[[bytes], None]) -> None:
         """È il metodo che effettua materialmente una richiesta HTTP."""
@@ -65,6 +71,9 @@ class CoverFetcher(QObject):
             self._fail("Copertina non trovata: controlla il nome o scegli un'immagine")
             return
         # se il gioco è stato trovato, bisogna recuperare i suoi dettagli
+        self._request_details(app_id)
+
+    def _request_details(self, app_id: int) -> None:
         self._get(steam.details_url(app_id), lambda data: self._on_details(app_id, data))
 
     def _on_details(self, app_id: int, data: bytes) -> None:
