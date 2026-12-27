@@ -1,10 +1,13 @@
 """Il modello dei dati: che cos'è un gioco per questo programma."""
 
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from uuid import uuid4
 
 from launcher.i18n import tr
+
+# "Da finire" scritto a mano, in tutte le lingue dell'interfaccia.
+TO_FINISH_NAMES = {"da finire", "to finish"}
 
 
 def unique_categories(categories: Iterable[str]) -> tuple[str, ...]:
@@ -29,6 +32,7 @@ class Game:
     cover: str | None = None
     categories: tuple[str, ...] = ()
     favorite: bool = False
+    to_finish: bool = False
     # I generi di Steam si aggiungono una volta sola: se ne togli uno, non ritorna.
     genres_added: bool = False
     id: str = field(default_factory=lambda: uuid4().hex)
@@ -49,6 +53,8 @@ class Game:
             raise ValueError(tr("il campo 'categories' deve essere un elenco di testi"))
         if not isinstance(self.favorite, bool):
             raise ValueError(tr("il campo 'favorite' deve essere vero o falso"))
+        if not isinstance(self.to_finish, bool):
+            raise ValueError(tr("il campo 'to_finish' deve essere vero o falso"))
         if not isinstance(self.genres_added, bool):
             raise ValueError(tr("il campo 'genres_added' deve essere vero o falso"))
 
@@ -60,12 +66,25 @@ class Game:
         categories = data.get("categories", [])  # assente nelle librerie più vecchie
         if isinstance(categories, list):  # il formato JSON non ha le tuple
             categories = tuple(categories)
-        return cls(
+        game = cls(
             id=data["id"],
             name=data["name"],
             executable=data["executable"],
             cover=data.get("cover"),
             categories=categories,
             favorite=data.get("favorite", False),
+            to_finish=data.get("to_finish", False),
             genres_added=data.get("genres_added", False),
         )
+        return written_to_finish(game)
+
+
+def written_to_finish(game: Game) -> Game:
+    """Se "Da finire" è scritto tra le categorie, accende l'interruttore.
+
+    Prima si poteva segnare solo così: altrimenti ci sarebbero due sezioni uguali.
+    """
+    others = tuple(c for c in game.categories if c.casefold() not in TO_FINISH_NAMES)
+    if others == game.categories:
+        return game
+    return replace(game, categories=others, to_finish=True)

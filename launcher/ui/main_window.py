@@ -142,6 +142,7 @@ class MainWindow(QMainWindow):
         self.details = DetailsView()
         self.details.launch_requested.connect(self._play)
         self.details.favorite_requested.connect(self._toggle_favorite)
+        self.details.to_finish_requested.connect(self._toggle_to_finish)
         self.details.edit_requested.connect(self._edit_game)
         # La vista da cui si è aperta la scheda, per poterci tornare.
         self._before_details: QWidget = self.carousel
@@ -390,6 +391,10 @@ class MainWindow(QMainWindow):
             tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti"),
             lambda: self._toggle_favorite(game),
         )
+        menu.addAction(
+            tr("Togli da «Da finire»") if game.to_finish else tr("Segna come da finire"),
+            lambda: self._toggle_to_finish(game),
+        )
         menu.addAction(tr("Modifica…"), lambda: self._edit_game(game))
         menu.addAction(tr("Rimuovi dalla libreria…"), lambda: self._remove_game(game))
         menu.exec(position)
@@ -404,6 +409,11 @@ class MainWindow(QMainWindow):
         current = self._current_version(game)
         if current:
             self._replace_game(replace(current, favorite=not current.favorite))
+
+    def _toggle_to_finish(self, game: Game) -> None:
+        current = self._current_version(game)
+        if current:
+            self._replace_game(replace(current, to_finish=not current.to_finish))
 
     def _add_game(self) -> None:
         dialog = GameDialog(self)

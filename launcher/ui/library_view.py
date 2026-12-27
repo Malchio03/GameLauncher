@@ -20,6 +20,7 @@ from launcher.ui.cover_grid import CoverGrid, Section
 # categoria chiamata "favorites" non si confonde con i preferiti.
 ALL = "all"
 FAVORITES = "favorites"
+TO_FINISH = "to_finish"
 UNCATEGORIZED = "uncategorized"
 CATEGORY = "category:"
 
@@ -110,6 +111,7 @@ class LibraryView(QWidget):
             self._add_heading(tr("Giochi"))
             self._add_entry(tr("Tutti i giochi"), ALL)
             self._add_entry(tr("Preferiti"), FAVORITES)
+            self._add_entry(tr("Da finire"), TO_FINISH)
             categories = self._categories()
             if categories:
                 self._add_heading(tr("Categorie"))
@@ -146,6 +148,8 @@ class LibraryView(QWidget):
             return self._games
         if key == FAVORITES:
             return [game for game in self._games if game.favorite]
+        if key == TO_FINISH:
+            return [game for game in self._games if game.to_finish]
         if key == UNCATEGORIZED:
             return [game for game in self._games if not game.categories]
         return [
@@ -160,7 +164,8 @@ class LibraryView(QWidget):
         chosen = self.chosen()
         categories = self._categories()
         if chosen == ALL and categories:
-            keys = [(name, CATEGORY + key) for key, name in categories.items()]
+            keys = [(tr("Da finire"), TO_FINISH)]
+            keys += [(name, CATEGORY + key) for key, name in categories.items()]
             keys.append((tr("Senza categoria"), UNCATEGORIZED))
         else:
             item = self.sidebar.currentItem()
@@ -176,6 +181,8 @@ class LibraryView(QWidget):
             return tr("La libreria è vuota: premi «Importa giochi» o «Aggiungi gioco».")
         if chosen == FAVORITES and not self._query:
             return tr("Nessun preferito: aggiungine uno con il tasto destro.")
+        if chosen == TO_FINISH and not self._query:
+            return tr("Nessun gioco da finire: segnane uno con il tasto destro.")
         return tr("Nessun gioco corrisponde alla ricerca.")
 
     def _scroll_to(self, rect: QRect) -> None:

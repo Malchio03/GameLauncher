@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -15,6 +16,7 @@ from launcher.models import Game
 from launcher.playtime import Playtime
 from launcher.stores import store_name
 from launcher.ui.covers import cover_pixmap
+from launcher.ui.toggle import Toggle
 
 COVER = QSize(260, 390)
 
@@ -22,6 +24,7 @@ COVER = QSize(260, 390)
 class DetailsView(QWidget):
     launch_requested = Signal(object)  # gioco
     favorite_requested = Signal(object)  # gioco
+    to_finish_requested = Signal(object)  # gioco
     edit_requested = Signal(object)  # gioco
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -38,6 +41,9 @@ class DetailsView(QWidget):
         self.last_played = _label("gameValue")
         self.source = _label("gameValue")
 
+        self.to_finish = Toggle()
+        self.to_finish.clicked.connect(self._ask_to_finish)
+
         self.play_button = QPushButton()
         self.play_button.setObjectName("play")
         self.play_button.clicked.connect(lambda: self.launch_requested.emit(self._game))
@@ -52,7 +58,7 @@ class DetailsView(QWidget):
         self._facts = QFormLayout()
         self._facts.setHorizontalSpacing(24)
         self._facts.setVerticalSpacing(10)
-        for value in (self.hours, self.last_played, self.source):
+        for value in (self.hours, self.last_played, self.source, self.to_finish):
             self._facts.addRow(QLabel(), value)
 
         # Senza un valore proprio erediterebbero lo spazio largo della vista.
@@ -102,6 +108,7 @@ class DetailsView(QWidget):
             (self.hours, tr("Ore totali")),
             (self.last_played, tr("Ultima partita")),
             (self.source, tr("Si avvia da")),
+            (self.to_finish, tr("Da finire")),
         ):
             self._facts.labelForField(value).setText(title)
         self.hours.setText(self._hours_text(game))
@@ -113,11 +120,19 @@ class DetailsView(QWidget):
             )
         self.source.setText(store_name(game.executable) or game.executable)
 
+        self.to_finish.setChecked(game.to_finish)
+        self.to_finish.setAccessibleName(tr("Da finire"))
+
         self.play_button.setText(tr("Avvia"))
         self.favorite_button.setText(
             tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti")
         )
         self.edit_button.setText(tr("Modifica…"))
+
+    def _ask_to_finish(self) -> None:
+        self.to_finish_requested.emit(self._game)
+        # Il clic l'ha già spostato: se il salvataggio non riesce, torna indietro.
+        self.to_finish.setChecked(self._game.to_finish)
 
     def _show_cover(self, game: Game) -> None:
         ratio = self.devicePixelRatioF()
@@ -142,7 +157,7 @@ class DetailsView(QWidget):
         # Fuori dalle finestre di dialogo Qt preme i pulsanti solo con Spazio.
         button = self.focusWidget()
         is_enter = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
-        if is_enter and isinstance(button, QPushButton):
+        if is_enter and isinstance(button, QAbstractButton):
             if not event.isAutoRepeat():
                 button.click()
         else:

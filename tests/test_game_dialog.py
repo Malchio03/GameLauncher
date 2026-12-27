@@ -23,7 +23,18 @@ def test_categories_are_cleaned_and_favorite_is_kept():
     dialog = GameDialog(game=game)
     assert dialog.categories_edit.text() == "Avventura"
 
-    dialog.categories_edit.setText(" Horror, da finire,, horror ,")
+    dialog.categories_edit.setText(" Horror, coop,, horror ,")
 
-    assert dialog.game().categories == ("Horror", "da finire")
+    assert dialog.game().categories == ("Horror", "coop")
     assert dialog.game().favorite
+
+
+def test_to_finish_is_kept_or_can_be_written_as_a_category():
+    dialog = GameDialog(game=Game(name="Zelda", executable="z", to_finish=True))
+    assert dialog.categories_edit.text() == ""
+    assert dialog.game().to_finish
+
+    dialog = GameDialog(game=ZELDA)
+    dialog.categories_edit.setText("Horror, da finire")
+    assert dialog.game().categories == ("Horror",)
+    assert dialog.game().to_finish

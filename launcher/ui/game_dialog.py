@@ -11,10 +11,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from launcher.i18n import tr
-from launcher.models import Game, unique_categories
+from launcher.models import Game, unique_categories, written_to_finish
 
 def split_categories(text: str) -> tuple[str, ...]:
-    """Da "Horror, da finire, horror" a ("Horror", "da finire")."""
+    """Da "Horror, coop, horror" a ("Horror", "coop")."""
     return unique_categories(text.split(","))
 
 
@@ -31,7 +31,7 @@ class GameDialog(QDialog):
         self.cover_edit.setPlaceholderText(tr("Vuota: la cerca da solo in base al nome"))
 
         self.categories_edit = QLineEdit(", ".join(game.categories) if game else "")
-        self.categories_edit.setPlaceholderText(tr("Separate da virgole: Horror, Da finire"))
+        self.categories_edit.setPlaceholderText(tr("Separate da virgole: Horror, Cooperativo"))
 
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -66,15 +66,16 @@ class GameDialog(QDialog):
 
         # se stiamo modificando un gioco esistente, utilizziamo replace()
         if self._original:
-            return replace(
+            game = replace(
                 self._original,
                 name=name,
                 executable=executable,
                 cover=cover,
                 categories=categories,
             )
-        
-        return Game(name=name, executable=executable, cover=cover, categories=categories)
+        else:
+            game = Game(name=name, executable=executable, cover=cover, categories=categories)
+        return written_to_finish(game)
     
     def _with_browse(self, edit: QLineEdit, on_click) -> QWidget:
         button = QPushButton(tr("Sfoglia…"))

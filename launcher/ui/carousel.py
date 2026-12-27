@@ -250,6 +250,8 @@ class Carousel(QWidget):
         parts = [f"{self._index + 1} / {len(self._games)}"]
         if game.favorite:
             parts.append(tr("Preferito"))
+        if game.to_finish:
+            parts.append(tr("Da finire"))
         parts += game.categories
         if note := self._notes.get(game.id):
             parts.append(note)

@@ -290,7 +290,7 @@ def test_language_changes_immediately_and_is_remembered(
 @pytest.fixture
 def sorted_library(library):
     games = [
-        Game(name="Alien", executable="a", cover="/a", categories=("Horror", "Da finire")),
+        Game(name="Alien", executable="a", cover="/a", categories=("Horror", "Coop")),
         Game(name="Doom", executable="d", cover="/d", categories=("horror",), favorite=True),
         Game(name="Celeste", executable="c", cover="/c"),
     ]
@@ -476,11 +476,63 @@ def test_editing_from_the_details_reads_the_hours_again(
     assert window.details.source.text() == "Steam"
 
 
+def test_to_finish_toggle_saves_and_updates_the_categories(
+    library, fetcher, settings, sorted_library
+):
+    window = MainWindow(library, fetcher, settings, read_playtime=lambda _: None)
+    window.show()
+    window._open_details(sorted_library[1])
+    toggle = window.details.to_finish
+    assert not toggle.isChecked()
+
+    toggle.click()
+    assert toggle.isChecked()
+    assert load_games(library)[1].to_finish
+    assert [game.name for game in window.library.games_in("to_finish")] == ["Doom"]
+
+    toggle.setFocus()
+    QTest.keyClick(toggle, Qt.Key.Key_Return)
+    assert not toggle.isChecked()
+    assert not load_games(library)[1].to_finish
+
+
+def test_to_finish_toggle_goes_back_if_saving_fails(
+    library, fetcher, settings, sorted_library, monkeypatch
+):
+    def fail(*args):
+        raise LibraryError("disco pieno")
+
+    errors = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: errors.append(args[2]))
+    window = MainWindow(library, fetcher, settings, read_playtime=lambda _: None)
+    window._open_details(sorted_library[1])
+    monkeypatch.setattr(main_window, "save_games", fail)
+
+    window.details.to_finish.click()
+
+    assert errors == ["disco pieno"]
+    assert not window.details.to_finish.isChecked()
+
+
+def test_arrows_reach_every_control_of_the_details(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings, read_playtime=lambda _: None)
+    window.show()
+    window.activateWindow()
+    window._open_details(sorted_library[1])
+    details = window.details
+    assert details.focusWidget() is details.play_button
+
+    QTest.keyClick(details.play_button, Qt.Key.Key_Left)
+    assert details.focusWidget() is details.to_finish
+    QTest.keyClick(details.to_finish, Qt.Key.Key_Right)
+    assert details.focusWidget() is details.play_button
+
+
 def test_search_works_in_both_views(library, fetcher, settings, sorted_library):
     window = MainWindow(library, fetcher, settings)
     window.search_edit.setText("ali")
     assert names(window) == ["Alien"]
-    assert titles(window) == {"Da finire": ["Alien"], "Horror": ["Alien"]}
+    assert titles(window) == {"Coop": ["Alien"], "Horror": ["Alien"]}
 
 
 def test_favorite_is_saved_and_updates_the_view(library, fetcher, settings, sorted_library):
@@ -523,12 +575,12 @@ def test_genres_are_added_once_and_never_come_back(library, fetcher, settings, m
     genres = FakeGenres()
     window = MainWindow(library, fetcher, settings, genre_fetcher=genres)
     assert genres.requested == [DOOM, CELESTE]
-    window._replace_game(replace(DOOM, categories=("azione", "Da finire"), favorite=True))
+    window._replace_game(replace(DOOM, categories=("azione", "Coop"), favorite=True))
 
     genres.found.emit(DOOM, ("Azione", "Indie"))
 
     saved = load_games(library)[0]
-    assert saved.categories == ("azione", "Da finire", "Indie")
+    assert saved.categories == ("azione", "Coop", "Indie")
     assert saved.favorite
 
     monkeypatch.setattr(main_window, "GameDialog", fake_dialog(replace(saved, categories=())))

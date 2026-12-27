@@ -46,6 +46,10 @@ _ENGLISH = {
     "Preferito": "Favorite",
     "Aggiungi ai preferiti": "Add to favorites",
     "Togli dai preferiti": "Remove from favorites",
+    "Da finire": "To finish",
+    "Segna come da finire": "Mark as to finish",
+    "Togli da «Da finire»": "Remove from “To finish”",
+    "Nessun gioco da finire: segnane uno con il tasto destro.": "Nothing to finish: mark a game with a right click.",
     "Avvia": "Play",
     "Modifica…": "Edit…",
     "Rimuovi dalla libreria…": "Remove from library…",
@@ -66,7 +70,7 @@ _ENGLISH = {
     "Copertina": "Cover",
     "Vuota: la cerca da solo in base al nome": "Empty: found automatically from the name",
     "Categorie": "Categories",
-    "Separate da virgole: Horror, Da finire": "Separated by commas: Horror, To finish",
+    "Separate da virgole: Horror, Cooperativo": "Separated by commas: Horror, Co-op",
     "Sfoglia…": "Browse…",
     "Salva": "Save",
     "Annulla": "Cancel",
@@ -98,6 +102,7 @@ _ENGLISH = {
     "il campo 'cover' deve essere un testo o nullo": "the 'cover' field must be text or null",
     "il campo 'categories' deve essere un elenco di testi": "the 'categories' field must be a list of texts",
     "il campo 'genres_added' deve essere vero o falso": "the 'genres_added' field must be true or false",
+    "il campo 'to_finish' deve essere vero o falso": "the 'to_finish' field must be true or false",
     "il campo 'favorite' deve essere vero o falso": "the 'favorite' field must be true or false",
 }
 

@@ -13,7 +13,7 @@ def test_saved_games_are_read_back_identical(tmp_path):
     games = [
         Game(name="Pokémon", executable=r"C:\Giochi\Pokémon\game.exe"),
         Game(name="Doom", executable="/games/doom", cover="/covers/doom.png"),
-        Game(name="Hades", executable="h", categories=("Azione", "Da finire"), favorite=True),
+        Game(name="Hades", executable="h", categories=("Azione", "Coop"), favorite=True, to_finish=True),
     ]
 
     save_games(path, games)
@@ -34,6 +34,7 @@ def test_saved_games_are_read_back_identical(tmp_path):
         '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "categories": "Horror"}]}',
         '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "categories": [""]}]}',
         '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "favorite": "no"}]}',
+        '{"version": 1, "games": [{"id": "1", "name": "a", "executable": "x", "to_finish": "no"}]}',
     ],
 )
 def test_invalid_library_is_reported_and_left_untouched(tmp_path, content):
@@ -67,3 +68,12 @@ def test_library_saved_before_categories_still_opens(tmp_path):
         '{"version": 1, "games": [{"id": "1", "name": "Doom", "executable": "x", "cover": null}]}'
     )
     assert load_games(path) == [Game(id="1", name="Doom", executable="x")]
+
+
+@pytest.mark.parametrize("written", ["Da finire", "da finire", "To finish"])
+def test_to_finish_written_by_hand_becomes_the_toggle(tmp_path, written):
+    path = tmp_path / "library.json"
+    save_games(path, [Game(id="1", name="Doom", executable="x", categories=("Azione", written))])
+    assert load_games(path) == [
+        Game(id="1", name="Doom", executable="x", categories=("Azione",), to_finish=True)
+    ]

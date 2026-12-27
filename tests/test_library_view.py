@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
@@ -5,7 +7,7 @@ from PySide6.QtTest import QTest
 from launcher.models import Game
 from launcher.ui.library_view import LibraryView
 
-ALIEN = Game(name="Alien", executable="a", categories=("Horror", "Da finire"))
+ALIEN = Game(name="Alien", executable="a", categories=("Horror", "Coop"))
 DOOM = Game(name="Doom", executable="d", categories=("horror",), favorite=True)
 CELESTE = Game(name="Celeste", executable="c")
 
@@ -33,8 +35,9 @@ def test_sidebar_counts_the_games_of_every_category(view):
         ("GIOCHI", ""),
         ("Tutti i giochi", "3"),
         ("Preferiti", "1"),
+        ("Da finire", "0"),
         ("CATEGORIE", ""),
-        ("Da finire", "1"),
+        ("Coop", "1"),
         ("Horror", "2"),
         ("Senza categoria", "1"),
     ]
@@ -42,7 +45,7 @@ def test_sidebar_counts_the_games_of_every_category(view):
 
 def test_all_games_are_divided_into_categories(view):
     assert shown(view) == [
-        ("Da finire", ["Alien"]),
+        ("Coop", ["Alien"]),
         ("Horror", ["Alien", "Doom"]),
         ("Senza categoria", ["Celeste"]),
     ]
@@ -56,9 +59,9 @@ def test_without_categories_there_is_one_section(view):
 
 
 def test_choice_survives_a_search_but_not_a_deleted_category(view):
-    view.choose("category:da finire")
+    view.choose("category:coop")
     view.set_games([DOOM, CELESTE, ALIEN], "doom")
-    assert view.chosen() == "category:da finire"
+    assert view.chosen() == "category:coop"
     assert shown(view) == []
 
     view.set_games([DOOM, CELESTE], "")
@@ -109,3 +112,14 @@ def test_same_copy_stays_selected_after_a_change(view):
     view.grid.select(index)
     view.set_games([DOOM, CELESTE, ALIEN], "")
     assert view.grid.current_cell().section == "category:horror"
+
+
+def test_games_to_finish_have_their_own_section(view):
+    view.set_games([DOOM, replace(ALIEN, to_finish=True)], "")
+    assert ("Da finire", "1") in entries(view)
+    assert shown(view)[0] == ("Da finire", ["Alien"])
+
+    view.choose("to_finish")
+    assert shown(view) == [("Da finire", ["Alien"])]
+    view.set_games([DOOM], "")
+    assert "Nessun gioco da finire" in view.grid.accessibleName()
