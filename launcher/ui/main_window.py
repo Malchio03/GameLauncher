@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from launcher.i18n import AUTOMATIC, set_language, tr
 from launcher.models import Game
 from launcher.platforms import LaunchError, launch_game
 from launcher.storage import LibraryError, load_games, save_games
@@ -27,6 +28,7 @@ from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.game_dialog import GameDialog
 from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import Intro
+from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.stars import lasting_stars
 
 STYLE = """
@@ -47,6 +49,7 @@ class MainWindow(QMainWindow):
         self,
         library_path: Path,
         cover_fetcher: CoverFetcher,
+        settings: QSettings,
         launch: Callable[[str], None] = launch_game,
         find_installed: Callable[[], Installed] = find_installed,
     ) -> None:
@@ -55,6 +58,7 @@ class MainWindow(QMainWindow):
         self._launch = launch
         self._find_installed = find_installed
         self._fetcher = cover_fetcher
+        self._settings = settings
         self._fetcher.found.connect(self._on_cover_found)
         self._fetcher.failed.connect(self._on_cover_failed)
         self._notes: dict[str, str] = {}
@@ -63,38 +67,41 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Game Launcher")
         self.resize(1120, 680)
 
-        heading = QLabel("I miei giochi")
-        heading.setObjectName("heading")
+        # I testi vengono scritti da _retranslate(), anche quando cambia la lingua.
+        self.heading = QLabel()
+        self.heading.setObjectName("heading")
 
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Cerca un gioco…")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.setMaximumWidth(260)
         self.search_edit.textChanged.connect(self._refresh)
 
-        import_button = QPushButton("Importa giochi")
-        import_button.setToolTip("Cerca i giochi installati con Steam ed Epic Games")
-        import_button.clicked.connect(self._import_games)
+        self.import_button = QPushButton()
+        self.import_button.clicked.connect(self._import_games)
 
-        add_button = QPushButton("Aggiungi gioco")
-        add_button.clicked.connect(self._add_game)
+        self.add_button = QPushButton()
+        self.add_button.clicked.connect(self._add_game)
+
+        self.settings_button = QPushButton()
+        self.settings_button.clicked.connect(self._open_settings)
 
         self.carousel = Carousel()
         self.carousel.launch_requested.connect(self._play)
         self.carousel.menu_requested.connect(self._show_menu)
         self.search_edit.returnPressed.connect(self.carousel.setFocus)
 
-        hints = QLabel("← →  Scorri      Invio  Avvia      Tasto destro  Opzioni")
-        hints.setContentsMargins(24, 0, 24, 0)
-        hints.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.hints = QLabel()
+        self.hints.setContentsMargins(24, 0, 24, 0)
+        self.hints.setAlignment(Qt.AlignmentFlag.AlignRight)
 
         top_bar = QHBoxLayout()
         top_bar.setContentsMargins(24, 0, 24, 0)
-        top_bar.addWidget(heading)
+        top_bar.addWidget(self.heading)
         top_bar.addStretch()
         top_bar.addWidget(self.search_edit, stretch=1)
-        top_bar.addWidget(import_button)
-        top_bar.addWidget(add_button)
+        top_bar.addWidget(self.import_button)
+        top_bar.addWidget(self.add_button)
+        top_bar.addWidget(self.settings_button)
 
         content = QWidget()
         content.setObjectName("content")
@@ -103,7 +110,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 18, 0, 14)  # il carosello arriva ai bordi
         layout.addLayout(top_bar)
         layout.addWidget(self.carousel, stretch=1)
-        layout.addWidget(hints)
+        layout.addWidget(self.hints)
         self.setCentralWidget(content)
 
         QShortcut(QKeySequence.StandardKey.Find, self, self.search_edit.setFocus)
@@ -116,7 +123,7 @@ class MainWindow(QMainWindow):
         self.intro.finished.connect(self.carousel.float_stars)
         self.intro.hide()
 
-        self._refresh()
+        self._retranslate()
         self.carousel.setFocus()
         for game in self._games:
             self._request_cover(game)
@@ -132,6 +139,41 @@ class MainWindow(QMainWindow):
     def _toggle_full_screen(self) -> None:
         self.setWindowState(self.windowState() ^ Qt.WindowState.WindowFullScreen)
 
+    def _retranslate(self) -> None:
+        """Riscrive tutti i testi fissi nella lingua attuale."""
+        self.heading.setText(tr("I miei giochi"))
+        self.search_edit.setPlaceholderText(tr("Cerca un gioco…"))
+        self.import_button.setText(tr("Importa giochi"))
+        self.import_button.setToolTip(
+            tr("Cerca i giochi installati con Steam ed Epic Games")
+        )
+        self.add_button.setText(tr("Aggiungi gioco"))
+        self.settings_button.setText(tr("Impostazioni"))
+        self.hints.setText(tr("← →  Scorri      Invio  Avvia      Tasto destro  Opzioni"))
+        self._refresh()
+
+    def _open_settings(self) -> None:
+        current = self._settings.value("language", AUTOMATIC)
+        dialog = SettingsDialog(self, current)
+        if not dialog.exec() or dialog.language() == current:
+            return
+        self._settings.setValue("language", dialog.language())
+        self._settings.sync()  # scrive subito, così un errore si scopre ora
+        set_language(dialog.language())
+        self._retranslate()
+        # I messaggi sulle copertine sono già scritti: si rifà la ricerca.
+        for game in [game for game in self._games if game.id in self._notes]:
+            self._request_cover(game)
+        if self._settings.status() != QSettings.Status.NoError:
+            QMessageBox.warning(
+                self,
+                tr("Salvataggio non riuscito"),
+                tr(
+                    "Impossibile salvare le impostazioni in {path}",
+                    path=self._settings.fileName(),
+                ),
+            )
+
     def _refresh(self) -> None:
         """Mostra nel carosello i giochi che corrispondono alla ricerca."""
         query = self.search_edit.text().strip().casefold()
@@ -139,9 +181,9 @@ class MainWindow(QMainWindow):
         self.carousel.set_games(
             sorted(visible, key=lambda game: game.name.casefold()),
             empty_message=(
-                "Nessun gioco corrisponde alla ricerca."
+                tr("Nessun gioco corrisponde alla ricerca.")
                 if self._games
-                else "La libreria è vuota: premi «Importa giochi» o «Aggiungi gioco»."
+                else tr("La libreria è vuota: premi «Importa giochi» o «Aggiungi gioco».")
             ),
         )
 
@@ -149,16 +191,16 @@ class MainWindow(QMainWindow):
 
     def _show_menu(self, game: Game, position: QPoint) -> None:
         menu = QMenu(self)
-        menu.addAction("Avvia", lambda: self._play(game))
-        menu.addAction("Modifica…", lambda: self._edit_game(game))
-        menu.addAction("Rimuovi dalla libreria…", lambda: self._remove_game(game))
+        menu.addAction(tr("Avvia"), lambda: self._play(game))
+        menu.addAction(tr("Modifica…"), lambda: self._edit_game(game))
+        menu.addAction(tr("Rimuovi dalla libreria…"), lambda: self._remove_game(game))
         menu.exec(position)
 
     def _play(self, game: Game) -> None:
         try:
             self._launch(game.executable)
         except LaunchError as error:
-            QMessageBox.warning(self, f"Impossibile avviare {game.name}", str(error))
+            QMessageBox.warning(self, tr("Impossibile avviare {name}", name=game.name), str(error))
 
     def _add_game(self) -> None:
         dialog = GameDialog(self)
@@ -175,15 +217,15 @@ class MainWindow(QMainWindow):
         note = ""
         if found.unreadable:
             names = ", ".join(path.name for path in found.unreadable)
-            note = f"File non leggibili: {names}"
+            note = tr("File non leggibili: {names}", names=names)
         new = only_new(found.games, self._games)
         if not new:
             message = (
-                "I giochi di Steam ed Epic Games sono già tutti in libreria."
+                tr("I giochi di Steam ed Epic Games sono già tutti in libreria.")
                 if found.games
-                else "Non ho trovato giochi installati con Steam o Epic Games."
+                else tr("Non ho trovato giochi installati con Steam o Epic Games.")
             )
-            QMessageBox.information(self, "Importa giochi", f"{message}\n{note}".strip())
+            QMessageBox.information(self, tr("Importa giochi"), f"{message}\n{note}".strip())
             return
 
         dialog = ImportDialog(self, new, note)
@@ -214,8 +256,11 @@ class MainWindow(QMainWindow):
     def _remove_game(self, game: Game) -> None:
         answer = QMessageBox.question(
             self,
-            "Rimuovi gioco",
-            f"Rimuovere «{game.name}» dalla libreria?\nI file del gioco non vengono toccati.",
+            tr("Rimuovi gioco"),
+            tr(
+                "Rimuovere «{name}» dalla libreria?\nI file del gioco non vengono toccati.",
+                name=game.name,
+            ),
         )
         if answer == QMessageBox.StandardButton.Yes:
             self._save([other for other in self._games if other.id != game.id])
@@ -226,7 +271,7 @@ class MainWindow(QMainWindow):
         """Cerca la copertina, ma non tocca mai quelle scelte a mano."""
         missing_download = self._is_downloaded(game.cover) and not Path(game.cover).exists()
         if game.cover is None or missing_download:
-            self._set_note(game, "Ricerca della copertina…")
+            self._set_note(game, tr("Ricerca della copertina…"))
             self._fetcher.request(game)
         else:
             self._set_note(game, None)
@@ -264,7 +309,7 @@ class MainWindow(QMainWindow):
         try:
             save_games(self._library_path, games)
         except LibraryError as error:
-            QMessageBox.critical(self, "Salvataggio non riuscito", str(error))
+            QMessageBox.critical(self, tr("Salvataggio non riuscito"), str(error))
             return False
         self._games = games
         self._refresh()

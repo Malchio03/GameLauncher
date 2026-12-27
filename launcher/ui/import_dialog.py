@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from launcher.i18n import tr
 from launcher.models import Game
 from launcher.stores import STEAM_URL
 
@@ -18,7 +19,7 @@ from launcher.stores import STEAM_URL
 class ImportDialog(QDialog):
     def __init__(self, parent: QWidget | None, games: list[Game], note: str = "") -> None:
         super().__init__(parent)
-        self.setWindowTitle("Importa giochi")
+        self.setWindowTitle(tr("Importa giochi"))
         self.resize(460, 420)
 
         self.list = QListWidget()
@@ -31,14 +32,14 @@ class ImportDialog(QDialog):
 
         buttons = QDialogButtonBox()
         self.import_button = buttons.addButton(
-            "Importa", QDialogButtonBox.ButtonRole.AcceptRole
+            "", QDialogButtonBox.ButtonRole.AcceptRole  # testo in _update_import_button
         )
-        buttons.addButton("Annulla", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.addButton(tr("Annulla"), QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Togli la spunta ai giochi che non vuoi in libreria."))
+        layout.addWidget(QLabel(tr("Togli la spunta ai giochi che non vuoi in libreria.")))
         layout.addWidget(self.list)
         if note:
             layout.addWidget(QLabel(note))
@@ -55,5 +56,5 @@ class ImportDialog(QDialog):
 
     def _update_import_button(self) -> None:
         count = len(self.chosen())
-        self.import_button.setText(f"Importa ({count})")
+        self.import_button.setText(tr("Importa ({count})", count=count))
         self.import_button.setEnabled(count > 0)

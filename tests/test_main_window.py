@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtWidgets import QMessageBox
 
 from launcher.models import Game
@@ -41,6 +41,11 @@ def fetcher(tmp_path):
     return FakeFetcher(tmp_path / "covers")
 
 
+@pytest.fixture
+def settings(tmp_path):
+    return QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+
+
 def names(window):
     return [game.name for game in window.carousel.games()]
 
@@ -59,8 +64,8 @@ def fake_dialog(result):
     return FakeDialog
 
 
-def test_games_are_sorted_and_filtered(library, fetcher):
-    window = MainWindow(library, fetcher)
+def test_games_are_sorted_and_filtered(library, fetcher, settings):
+    window = MainWindow(library, fetcher, settings)
     assert names(window) == ["Celeste", "Doom"]
 
     window.search_edit.setText("DOO")
@@ -71,9 +76,9 @@ def test_games_are_sorted_and_filtered(library, fetcher):
     assert "Nessun gioco" in window.carousel.accessibleName()
 
 
-def test_the_chosen_game_is_launched(library, fetcher):
+def test_the_chosen_game_is_launched(library, fetcher, settings):
     launched = []
-    window = MainWindow(library, fetcher, launch=launched.append)
+    window = MainWindow(library, fetcher, settings, launch=launched.append)
     window.carousel.select(1)
 
     window.carousel.launch_requested.emit(window.carousel.current_game())
@@ -81,22 +86,22 @@ def test_the_chosen_game_is_launched(library, fetcher):
     assert launched == ["doom.exe"]
 
 
-def test_launch_error_is_shown(library, fetcher, monkeypatch):
+def test_launch_error_is_shown(library, fetcher, settings, monkeypatch):
     def fail(executable):
         raise LaunchError("File non trovato")
 
     warnings = []
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[2]))
-    window = MainWindow(library, fetcher, launch=fail)
+    window = MainWindow(library, fetcher, settings, launch=fail)
 
     window._play(DOOM)
 
     assert warnings == ["File non trovato"]
 
 
-def test_added_game_is_saved_selected_and_gets_its_cover(library, fetcher, monkeypatch):
+def test_added_game_is_saved_selected_and_gets_its_cover(library, fetcher, settings, monkeypatch):
     monkeypatch.setattr(main_window, "GameDialog", fake_dialog(ZELDA))
-    window = MainWindow(library, fetcher)
+    window = MainWindow(library, fetcher, settings)
     window.search_edit.setText("doom")
 
     window._add_game()
@@ -109,12 +114,12 @@ def test_added_game_is_saved_selected_and_gets_its_cover(library, fetcher, monke
     assert load_games(library)[2].cover == "/scaricate/1.jpg"
 
 
-def test_late_cover_is_ignored_if_the_game_was_removed(library, fetcher, monkeypatch):
+def test_late_cover_is_ignored_if_the_game_was_removed(library, fetcher, settings, monkeypatch):
     save_games(library, [DOOM, ZELDA])
     monkeypatch.setattr(
         QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
     )
-    window = MainWindow(library, fetcher)
+    window = MainWindow(library, fetcher, settings)
     window._remove_game(ZELDA)
 
     fetcher.found.emit(ZELDA, "/scaricate/1.jpg")
@@ -122,13 +127,13 @@ def test_late_cover_is_ignored_if_the_game_was_removed(library, fetcher, monkeyp
     assert load_games(library) == [DOOM]
 
 
-def test_renaming_replaces_only_downloaded_covers(library, fetcher, monkeypatch):
+def test_renaming_replaces_only_downloaded_covers(library, fetcher, settings, monkeypatch):
     fetcher.covers_dir.mkdir()
     downloaded = fetcher.covers_dir / "1.jpg"
     downloaded.touch()
     automatic = Game(name="Zelda", executable="z.exe", cover=str(downloaded))
     save_games(library, [DOOM, automatic])
-    window = MainWindow(library, fetcher)
+    window = MainWindow(library, fetcher, settings)
     assert fetcher.requested == []
 
     for game, expected in ((automatic, None), (DOOM, DOOM.cover)):
@@ -140,10 +145,10 @@ def test_renaming_replaces_only_downloaded_covers(library, fetcher, monkeypatch)
     assert [game.id for game in fetcher.requested] == [automatic.id]
 
 
-def test_deleted_download_is_requested_again(library, fetcher):
+def test_deleted_download_is_requested_again(library, fetcher, settings):
     lost = Game(name="Zelda", executable="z.exe", cover=str(fetcher.covers_dir / "1.jpg"))
     save_games(library, [lost])
-    MainWindow(library, fetcher)
+    MainWindow(library, fetcher, settings)
     assert fetcher.requested == [lost]
 
 
@@ -155,24 +160,24 @@ def test_deleted_download_is_requested_again(library, fetcher):
     ],
 )
 def test_game_is_removed_only_after_confirmation(
-    library, fetcher, monkeypatch, answer, expected
+    library, fetcher, settings, monkeypatch, answer, expected
 ):
     monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
-    window = MainWindow(library, fetcher)
+    window = MainWindow(library, fetcher, settings)
 
     window._remove_game(DOOM)
 
     assert load_games(library) == expected
 
 
-def test_failed_save_leaves_the_window_unchanged(library, fetcher, monkeypatch):
+def test_failed_save_leaves_the_window_unchanged(library, fetcher, settings, monkeypatch):
     def fail(path, games):
         raise LibraryError("disco pieno")
 
     errors = []
     monkeypatch.setattr(main_window, "save_games", fail)
     monkeypatch.setattr(QMessageBox, "critical", lambda *args: errors.append(args[2]))
-    window = MainWindow(library, fetcher)
+    window = MainWindow(library, fetcher, settings)
 
     window._save([])
 
@@ -180,8 +185,8 @@ def test_failed_save_leaves_the_window_unchanged(library, fetcher, monkeypatch):
     assert names(window) == ["Celeste", "Doom"]
 
 
-def test_some_stars_keep_floating_after_the_intro(library, fetcher):
-    window = MainWindow(library, fetcher)
+def test_some_stars_keep_floating_after_the_intro(library, fetcher, settings):
+    window = MainWindow(library, fetcher, settings)
     assert 0 < len(window.carousel._stars) < len(window.intro.stars())
     assert not window.carousel._stars_timer.isActive()
 
@@ -190,7 +195,7 @@ def test_some_stars_keep_floating_after_the_intro(library, fetcher):
     assert window.carousel._stars_timer.isActive()
 
 
-def test_imported_games_are_saved_and_get_their_covers(library, fetcher, monkeypatch):
+def test_imported_games_are_saved_and_get_their_covers(library, fetcher, settings, monkeypatch):
     portal = Game(name="Portal 2", executable="steam://rungameid/620")
     hades = Game(name="Hades", executable="steam://rungameid/1145360")
     doom = Game(name="DOOM", executable="steam://rungameid/2280")  # già in libreria
@@ -208,7 +213,7 @@ def test_imported_games_are_saved_and_get_their_covers(library, fetcher, monkeyp
 
     monkeypatch.setattr(main_window, "ImportDialog", FakeDialog)
     window = MainWindow(
-        library, fetcher, find_installed=lambda: Installed([portal, hades, doom])
+        library, fetcher, settings, find_installed=lambda: Installed([portal, hades, doom])
     )
 
     window._import_games()
@@ -223,14 +228,43 @@ def test_imported_games_are_saved_and_get_their_covers(library, fetcher, monkeyp
     [([], "Non ho trovato"), ([Game(name="doom", executable="steam://rungameid/1")], "già")],
 )
 def test_import_explains_when_there_is_nothing_to_add(
-    library, fetcher, monkeypatch, tmp_path, found, expected
+    library, fetcher, settings, monkeypatch, tmp_path, found, expected
 ):
     messages = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: messages.append(args[2]))
     result = Installed(found, [tmp_path / "rotto.acf"])
-    window = MainWindow(library, fetcher, find_installed=lambda: result)
+    window = MainWindow(library, fetcher, settings, find_installed=lambda: result)
 
     window._import_games()
 
     assert expected in messages[0] and "rotto.acf" in messages[0]
     assert load_games(library) == [DOOM, CELESTE]
+
+
+def test_language_changes_immediately_and_is_remembered(
+    library, fetcher, settings, monkeypatch, tmp_path
+):
+    class FakeDialog:
+        def __init__(self, parent, language):
+            assert language == "auto"
+
+        def exec(self):
+            return True
+
+        def language(self):
+            return "en"
+
+    monkeypatch.setattr(main_window, "SettingsDialog", FakeDialog)
+    save_games(library, [DOOM, ZELDA])
+    window = MainWindow(library, fetcher, settings)
+    fetcher.failed.emit(ZELDA, "Copertina non trovata")
+    window.search_edit.setText("zzz")
+
+    window._open_settings()
+
+    assert window.heading.text() == "My games"
+    assert window.add_button.text() == "Add game"
+    assert window.carousel.accessibleName() == "No games match your search."
+    assert window._notes == {ZELDA.id: "Looking for the cover…"}
+    saved = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    assert saved.value("language") == "en"

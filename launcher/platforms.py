@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from launcher.i18n import tr
+
 
 # Gli unici indirizzi accettati: un indirizzo qualsiasi potrebbe aprire altri programmi.
 STORE_ADDRESSES = ("steam://", "com.epicgames.launcher://")
@@ -21,7 +23,7 @@ def launch_game(executable: str) -> None:
         return
     path = Path(executable)
     if not path.exists():
-        raise LaunchError(f"File non trovato: {path}")
+        raise LaunchError(tr("File non trovato: {path}", path=path))
     _start(path, path.parent)
 
 

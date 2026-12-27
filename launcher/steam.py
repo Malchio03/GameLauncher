@@ -9,6 +9,8 @@ import re
 import unicodedata
 from urllib.parse import urlencode
 
+from launcher.i18n import tr
+
 SEARCH_URL = "https://store.steampowered.com/api/storesearch/"
 DETAILS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
 IMAGES_URL = "https://shared.steamstatic.com/store_item_assets/"
@@ -53,7 +55,7 @@ def find_app_id(name: str, response: bytes) -> int | None:
                 if wanted and simplify(title) == wanted:
                     return int(app_id)
     except (ValueError, KeyError, TypeError) as error:
-        raise SteamResponseError("risposta di Steam non riconosciuta") from error
+        raise SteamResponseError(tr("risposta di Steam non riconosciuta")) from error
     return None
 
 
@@ -66,7 +68,7 @@ def find_cover_url(response: bytes) -> str | None:
             return None
         return IMAGES_URL + assets["asset_url_format"].replace("${FILENAME}", filename)
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
-        raise SteamResponseError("risposta di Steam non riconosciuta") from error
+        raise SteamResponseError(tr("risposta di Steam non riconosciuta")) from error
 
 
 def normalize(title: str) -> str:

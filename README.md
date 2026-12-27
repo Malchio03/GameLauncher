@@ -24,6 +24,7 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 - Copertine cercate da sole in base al nome, oppure scelte da te
 - Ricerca, modifica e rimozione dei giochi (i file del gioco non vengono mai toccati)
 - Animazione iniziale con un pianeta di stelle
+- Interfaccia in italiano e in inglese: segue la lingua del sistema, oppure la scegli in **Impostazioni**
 - Nessun account: la libreria resta sul tuo computer
 
 ![Animazione iniziale](docs/intro.png)
@@ -83,7 +84,7 @@ python3 -m venv .venv
 
 ### Dati e privacy
 
-La libreria e le copertine scaricate stanno in `%APPDATA%\game-launcher\` su Windows e in `~/Library/Application Support/game-launcher/` su macOS.
+La libreria, le impostazioni e le copertine scaricate stanno in `%APPDATA%\game-launcher\` su Windows e in `~/Library/Application Support/game-launcher/` su macOS.
 
 Per trovare le copertine, il **nome** dei giochi che non ne hanno una (o il loro codice Steam, se importati) viene inviato a Steam. Percorsi e altri dati non vengono inviati.
 
@@ -102,6 +103,7 @@ Installa `requirements-dev.txt` al posto di `requirements.txt`, poi esegui i tes
 | `platforms.py` | avvio dei giochi, diverso per ogni sistema |
 | `steam.py` | scelta della copertina giusta |
 | `stores.py` | ricerca dei giochi installati con Steam ed Epic |
+| `i18n.py` | traduzioni dell'interfaccia |
 | `ui/` | finestra, carosello, animazioni |
 
 Ho creato questo progetto per imparare, con l'aiuto di Claude Opus 5.6.
@@ -128,7 +130,7 @@ My desktop was full of `.exe` files, and my games were split between Steam and E
 - Opening animation with a planet made of stars
 - No account: your library stays on your computer
 
-The interface is in Italian only for now.
+The interface is available in English and Italian.
 
 ### Project status
 
@@ -169,8 +171,8 @@ python3 -m venv .venv
 
 ### Adding games
 
-- **Steam and Epic Games:** press **Importa giochi** (Import games) and pick which installed games to add. Games already in your library are not offered again.
-- **Standalone games:** press **Aggiungi gioco** (Add game), choose their `.exe` and check the name, which is used to find the cover.
+- **Steam and Epic Games:** press **Import games** and pick which installed games to add. Games already in your library are not offered again.
+- **Standalone games:** press **Add game**, choose their `.exe` and check the name, which is used to find the cover.
 
 ### Controls
 
@@ -185,7 +187,7 @@ python3 -m venv .venv
 
 ### Data and privacy
 
-Your library and the downloaded covers are stored in `%APPDATA%\game-launcher\` on Windows and in `~/Library/Application Support/game-launcher/` on macOS.
+Your library, settings and downloaded covers are stored in `%APPDATA%\game-launcher\` on Windows and in `~/Library/Application Support/game-launcher/` on macOS.
 
 To find covers, the **name** of each game without one (or its Steam ID, if imported) is sent to Steam. Paths and other data are not sent.
 
@@ -204,6 +206,7 @@ Install `requirements-dev.txt` instead of `requirements.txt`, then run the tests
 | `platforms.py` | launching games, different on each system |
 | `steam.py` | choosing the right cover |
 | `stores.py` | finding games installed with Steam and Epic |
+| `i18n.py` | interface translations |
 | `ui/` | window, carousel, animations |
 
 I made this project to learn, with the help of Claude Opus 5.6.

@@ -3,9 +3,10 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QSettings, QStandardPaths
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from launcher.i18n import AUTOMATIC, set_language, tr
 from launcher.storage import LibraryError
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.fonts import install_fonts
@@ -20,11 +21,15 @@ def main() -> int:
     data_dir = Path(
         QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
     )
+    settings = QSettings(str(data_dir / "settings.ini"), QSettings.Format.IniFormat)
+    set_language(settings.value("language", AUTOMATIC))
     try:
-        window = MainWindow(data_dir / "library.json", CoverFetcher(data_dir / "covers"))
+        window = MainWindow(
+            data_dir / "library.json", CoverFetcher(data_dir / "covers"), settings
+        )
     except LibraryError as error:
         # Meglio fermarsi che aprire una libreria vuota e sovrascrivere il file.
-        QMessageBox.critical(None, "Libreria non leggibile", str(error))
+        QMessageBox.critical(None, tr("Libreria non leggibile"), str(error))
         return 1
 
     window.show()

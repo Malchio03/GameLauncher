@@ -1,0 +1,91 @@
+"""Le lingue dell'interfaccia.
+
+I testi nel codice sono in italiano e passano da tr(), che li traduce.
+Per aggiungere un testo: usarlo con tr("…") e scriverne qui la traduzione.
+"""
+
+from PySide6.QtCore import QLocale
+
+AUTOMATIC = "auto"
+LANGUAGES = {"it": "Italiano", "en": "English"}  # ognuna scritta nella propria lingua
+
+_ENGLISH = {
+    # finestra principale
+    "I miei giochi": "My games",
+    "Cerca un gioco…": "Search games…",
+    "Importa giochi": "Import games",
+    "Cerca i giochi installati con Steam ed Epic Games": "Find games installed with Steam and Epic Games",
+    "Aggiungi gioco": "Add game",
+    "Impostazioni": "Settings",
+    "← →  Scorri      Invio  Avvia      Tasto destro  Opzioni": "← →  Browse      Enter  Play      Right click  Options",
+    "Nessun gioco corrisponde alla ricerca.": "No games match your search.",
+    "La libreria è vuota: premi «Importa giochi» o «Aggiungi gioco».": "Your library is empty: press “Import games” or “Add game”.",
+    "Avvia": "Play",
+    "Modifica…": "Edit…",
+    "Rimuovi dalla libreria…": "Remove from library…",
+    "Impossibile avviare {name}": "Could not start {name}",
+    "Rimuovi gioco": "Remove game",
+    "Rimuovere «{name}» dalla libreria?\nI file del gioco non vengono toccati.": "Remove “{name}” from your library?\nThe game's files are not touched.",
+    "Salvataggio non riuscito": "Could not save",
+    # importazione
+    "File non leggibili: {names}": "Unreadable files: {names}",
+    "I giochi di Steam ed Epic Games sono già tutti in libreria.": "All your Steam and Epic Games games are already in your library.",
+    "Non ho trovato giochi installati con Steam o Epic Games.": "No games installed with Steam or Epic Games were found.",
+    "Togli la spunta ai giochi che non vuoi in libreria.": "Uncheck the games you don't want in your library.",
+    "Importa ({count})": "Import ({count})",
+    # aggiunta e modifica
+    "Modifica gioco": "Edit game",
+    "File del gioco": "Game file",
+    "Nome": "Name",
+    "Copertina": "Cover",
+    "Vuota: la cerca da solo in base al nome": "Empty: found automatically from the name",
+    "Sfoglia…": "Browse…",
+    "Salva": "Save",
+    "Annulla": "Cancel",
+    "Scegli il gioco": "Choose the game",
+    "Scegli la copertina": "Choose the cover",
+    "Giochi (*.exe *.lnk *.bat *.url *.app);;Tutti i file (*)": "Games (*.exe *.lnk *.bat *.url *.app);;All files (*)",
+    "Immagini (*.png *.jpg *.jpeg *.webp *.bmp)": "Images (*.png *.jpg *.jpeg *.webp *.bmp)",
+    # impostazioni
+    "Lingua": "Language",
+    "Come il sistema": "Same as system",
+    "Impossibile salvare le impostazioni in {path}": "Could not save the settings to {path}",
+    # copertine
+    "Ricerca della copertina…": "Looking for the cover…",
+    "Copertina non scaricata: controlla la connessione": "Cover not downloaded: check your connection",
+    "Copertina non scaricata: {error}": "Cover not downloaded: {error}",
+    "Copertina non salvata: {error}": "Cover not saved: {error}",
+    "Copertina non trovata: controlla il nome o scegli un'immagine": "Cover not found: check the name or choose an image",
+    "Steam non ha una copertina per questo gioco": "Steam has no cover for this game",
+    "Copertina non scaricata: immagine non valida": "Cover not downloaded: invalid image",
+    "risposta di Steam non riconosciuta": "unrecognized response from Steam",
+    # file e avvio
+    "File non trovato: {path}": "File not found: {path}",
+    "Libreria non leggibile": "Unreadable library",
+    "Impossibile leggere {path}: {error}": "Could not read {path}: {error}",
+    "versione non supportata: {version}": "unsupported version: {version}",
+    "Il file {path} non è una libreria valida: {error}": "{path} is not a valid library: {error}",
+    "Impossibile salvare {path}: {error}": "Could not save {path}: {error}",
+    "il campo '{label}' deve essere un testo non vuoto": "the '{label}' field must be non-empty text",
+    "il campo 'cover' deve essere un testo o nullo": "the 'cover' field must be text or null",
+}
+
+_language = "it"
+
+
+def tr(text: str, **values: object) -> str:
+    """Traduce il testo e poi riempie i segnaposto, come {name}."""
+    if _language == "en":
+        text = _ENGLISH.get(text, text)
+    return text.format(**values)
+
+
+def set_language(choice: str) -> None:
+    """Accetta "it", "en" o AUTOMATIC, che segue la lingua del sistema."""
+    global _language
+    _language = choice if choice in LANGUAGES else _system_language()
+
+
+def _system_language() -> str:
+    preferred = QLocale.system().uiLanguages()
+    return "it" if preferred and preferred[0].lower().startswith("it") else "en"

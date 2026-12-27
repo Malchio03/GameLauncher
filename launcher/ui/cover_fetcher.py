@@ -9,6 +9,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from launcher import steam
+from launcher.i18n import tr
 from launcher.models import Game
 from launcher.stores import steam_app_id
 
@@ -55,20 +56,20 @@ class CoverFetcher(QObject):
         """Viene eseguito quando una richiesta Internet è terminata."""
         reply.deleteLater()
         if reply.error() != QNetworkReply.NetworkError.NoError:
-            self._fail("Copertina non scaricata: controlla la connessione")
+            self._fail(tr("Copertina non scaricata: controlla la connessione"))
             return
         try:
             on_data(bytes(reply.readAll().data()))      # serve a leggere i dati ricevuti dalla richiesta HTTP e passarli alla funzione che deve elaborarli
         except steam.SteamResponseError as error:
-            self._fail(f"Copertina non scaricata: {error}")
+            self._fail(tr("Copertina non scaricata: {error}", error=error))
         except OSError as error:
-            self._fail(f"Copertina non salvata: {error}")
+            self._fail(tr("Copertina non salvata: {error}", error=error))
 
     def _on_search(self, data: bytes) -> None:
         """Questa funzione viene chiamata quando Steam ha terminato la ricerca del gioco."""
         app_id = steam.find_app_id(self._current.name, data)        # data sarebbe la risposta ricevuta da steam
         if app_id is None:
-            self._fail("Copertina non trovata: controlla il nome o scegli un'immagine")
+            self._fail(tr("Copertina non trovata: controlla il nome o scegli un'immagine"))
             return
         # se il gioco è stato trovato, bisogna recuperare i suoi dettagli
         self._request_details(app_id)
@@ -80,14 +81,14 @@ class CoverFetcher(QObject):
         """recupera l'indirizzo della copertina"""
         url = steam.find_cover_url(data)
         if url is None:
-            self._fail("Steam non ha una copertina per questo gioco")
+            self._fail(tr("Steam non ha una copertina per questo gioco"))
             return
         self._get(url, lambda data: self._on_image(app_id, data))
 
     def _on_image(self, app_id: int, data: bytes) -> None:
         """verificare e salvare la copertina"""
         if QImage.fromData(data).isNull():
-            self._fail("Copertina non scaricata: immagine non valida")
+            self._fail(tr("Copertina non scaricata: immagine non valida"))
             return
         path = self.covers_dir / f"{app_id}.jpg"        # costruisce il percorso in cui salvare la copertina
         self.covers_dir.mkdir(parents=True, exist_ok=True)      # crea la cartella delle copertine se non esiste già

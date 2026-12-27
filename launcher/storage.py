@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 
+from launcher.i18n import tr
 from launcher.models import Game
 
 FORMAT_VERSION = 1
@@ -16,16 +17,16 @@ def load_games(path: Path) -> list[Game]:
     except FileNotFoundError:
         return []
     except(OSError, UnicodeDecodeError) as error:
-        raise LibraryError(f"Impossibile leggere {path}: {error}") from error
+        raise LibraryError(tr("Impossibile leggere {path}: {error}", path=path, error=error)) from error
 
     try:
         data = json.loads(text)
         if data["version"] != FORMAT_VERSION:
-            raise ValueError(f"versione non supportata: {data['version']}")
+            raise ValueError(tr("versione non supportata: {version}", version=data["version"]))
         return [Game.from_dict(item) for item in data["games"]]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise LibraryError(
-            f"Il file {path} non è una libreria valida: {error}"
+            tr("Il file {path} non è una libreria valida: {error}", path=path, error=error)
         ) from error
 
 def save_games(path: Path, games: list[Game]) -> None:
@@ -42,4 +43,4 @@ def save_games(path: Path, games: list[Game]) -> None:
         )
         os.replace(temporary,path)  # quando il file temporaneo è stato scritto correttamente, viene utilizzato per sostituire il file originale
     except OSError as error:
-        raise LibraryError(f"Impossibile salvare {path}: {error}") from error
+        raise LibraryError(tr("Impossibile salvare {path}: {error}", path=path, error=error)) from error

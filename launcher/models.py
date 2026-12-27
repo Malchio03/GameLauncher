@@ -3,6 +3,8 @@
 from dataclasses import asdict, dataclass, field
 from uuid import uuid4
 
+from launcher.i18n import tr
+
 
 @dataclass(frozen=True)
 class Game:
@@ -24,9 +26,9 @@ class Game:
             ("id", self.id),
         ):
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"il campo '{label}' deve essere un testo non vuoto")
+                raise ValueError(tr("il campo '{label}' deve essere un testo non vuoto", label=label))
         if self.cover is not None and not isinstance(self.cover, str):
-            raise ValueError("il campo 'cover' deve essere un testo o nullo")
+            raise ValueError(tr("il campo 'cover' deve essere un testo o nullo"))
 
     def to_dict(self) -> dict:
         return asdict(self)
