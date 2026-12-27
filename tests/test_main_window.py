@@ -2,9 +2,9 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QObject, QSettings, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QSettings, Qt, Signal
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from launcher.i18n import set_language
 from launcher.models import Game
@@ -451,6 +451,19 @@ def test_details_buttons_fit_the_smallest_window(
         assert button.width() >= button.sizeHint().width()
 
 
+def test_long_texts_of_the_details_are_not_cut(library, fetcher, settings, sorted_library):
+    long_path = replace(sorted_library[0], executable="C:/Giochi " + "molto lunghi " * 12)
+    save_games(library, [long_path])
+    window = MainWindow(library, fetcher, settings)
+    window.resize(window.minimumWidth(), 560)
+    window.show()
+    window._open_details(long_path)
+    window.grab()  # calcola le posizioni
+
+    for label in (window.details.hours, window.details.source):
+        assert label.height() >= label.heightForWidth(label.width())
+
+
 def test_unreadable_hours_do_not_block_the_details(
     library, fetcher, settings, sorted_library
 ):
@@ -582,6 +595,53 @@ def test_arrows_reach_every_control_of_the_details(library, fetcher, settings, s
     assert details.focusWidget() is details.to_finish
     QTest.keyClick(details.to_finish, Qt.Key.Key_Right)
     assert details.focusWidget() is details.play_button
+
+
+def test_updated_games_leave_the_section_when_coming_back_from_steam(
+    library, fetcher, settings, sorted_library
+):
+    launched, updates = [], {2, 99}
+    window = MainWindow(
+        library,
+        fetcher,
+        settings,
+        launch=launched.append,
+        read_playtime=lambda _: None,
+        find_updates=lambda: set(updates),
+    )
+    window.show()
+    window._open_section("to_update")
+    assert names(window) == ["Doom"]
+
+    window._open_details(sorted_library[1])
+    details = window.details
+    assert not details.update_button.isHidden()
+    details.update_button.setFocus()
+    details.update_button.click()
+    assert launched == ["steam://nav/downloads"]
+
+    updates.clear()
+    window._check_updates()  # chiamato quando la finestra torna attiva
+    assert details.update_button.isHidden()
+    assert details.focusWidget() is details.play_button
+    window.back_button.click()
+    assert window.views.currentWidget() is window.library
+
+
+def test_only_steam_games_can_need_an_update(library, fetcher, settings, sorted_library):
+    window = MainWindow(
+        library, fetcher, settings, read_playtime=lambda _: None, find_updates=lambda: {2}
+    )
+    window._open_details(sorted_library[0])
+    assert window.details.update_button.isHidden()
+
+
+def test_coming_back_to_the_window_checks_the_updates(library, fetcher, settings, monkeypatch):
+    checks = []
+    window = MainWindow(library, fetcher, settings, find_updates=lambda: checks.append(1) or set())
+    monkeypatch.setattr(window, "isActiveWindow", lambda: True)
+    QApplication.sendEvent(window, QEvent(QEvent.Type.ActivationChange))
+    assert len(checks) == 2  # all'apertura e al ritorno
 
 
 def test_search_works_in_both_views(library, fetcher, settings, sorted_library):

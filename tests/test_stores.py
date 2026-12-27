@@ -11,6 +11,7 @@ from launcher.stores import (
     Installed,
     find_epic_games,
     find_installed,
+    steam_updates,
     find_steam_games,
     only_new,
     steam_app_id,
@@ -87,6 +88,16 @@ def test_steam_tools_and_unfinished_downloads_are_skipped(tmp_path):
     names = [game.name for game in steam_games(tmp_path).games]
 
     assert names == ["Da aggiornare", "Proton Pulse"]
+
+
+def test_steam_games_that_need_an_update(tmp_path):
+    add_steam_game(tmp_path, 1, "Aggiornato", flags="4")
+    add_steam_game(tmp_path, 2, "Da aggiornare", flags="6")
+    add_steam_game(tmp_path, 3, "Aggiornamento in corso", flags="1030")
+    add_steam_game(tmp_path, 4, "Prima installazione", flags="1026")
+    add_steam_game(tmp_path, 5, "Rotto", flags="boh")
+    assert steam_updates(tmp_path) == {2, 3}
+    assert steam_updates(tmp_path / "no") == set()
 
 
 def test_epic_keeps_only_complete_games(tmp_path):

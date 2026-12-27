@@ -40,6 +40,7 @@ class Carousel(QWidget):
 
         self._games: list[Game] = []
         self._notes: dict[str, str] = {}
+        self._to_update: set[str] = set()  # gli id dei giochi
         self._empty_message = ""
         self._index = 0
         self._position = 0.0  # può stare "tra" due giochi durante lo scorrimento
@@ -82,6 +83,10 @@ class Carousel(QWidget):
             self._index = self._index_of(current.id, default=self._index)
         self._set_position(float(self._index))
         self._announce()
+
+    def set_to_update(self, game_ids: set[str]) -> None:
+        self._to_update = game_ids
+        self.update()
 
     def set_notes(self, notes: dict[str, str]) -> None:
         """Messaggi da mostrare sotto il titolo, per id del gioco."""
@@ -248,6 +253,8 @@ class Carousel(QWidget):
         painter.setPen(QColor("#9a9a9a"))
         painter.setFont(_font(14))
         parts = [f"{self._index + 1} / {len(self._games)}"]
+        if game.id in self._to_update:
+            parts.append(tr("Da aggiornare"))
         if game.favorite:
             parts.append(tr("Preferito"))
         if game.to_finish:

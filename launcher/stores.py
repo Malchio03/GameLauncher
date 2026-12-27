@@ -13,11 +13,14 @@ from launcher.models import Game
 from launcher.steam import normalize
 
 STEAM_URL = "steam://rungameid/"
+STEAM_DOWNLOADS = "steam://nav/downloads"
 EPIC_URL = "com.epicgames.launcher://apps/"
 
 # Nei file di Steam: "chiave"  "valore", dove \" e \\ sono caratteri protetti.
 _PAIR = re.compile(r'"((?:[^"\\]|\\.)*)"[ \t]+"((?:[^"\\]|\\.)*)"')
-_FULLY_INSTALLED = 4  # uno dei bit di StateFlags
+# Due dei bit di StateFlags: un gioco giocabile ma vecchio ha 6, cioè 4 + 2.
+_UPDATE_REQUIRED = 2
+_FULLY_INSTALLED = 4
 # Componenti che Steam installa come se fossero giochi.
 _STEAM_TOOLS = re.compile(r"Steamworks Common|Steam Linux Runtime|Proton \d|Proton Exp")
 
@@ -45,15 +48,32 @@ def find_installed() -> Installed:
 
 def find_steam_games(steam: Path, result: Installed) -> None:
     """Legge un file appmanifest_<id>.acf per ogni gioco, in tutti i dischi."""
-    for library in _steam_libraries(steam, result):
-        for path in sorted((library / "steamapps").glob("appmanifest_*.acf")):
-            _read(path, _steam_game, result)
+    for path in _steam_manifests(steam, result):
+        _read(path, _steam_game, result)
 
 
 def find_epic_games(manifests: Path, result: Installed) -> None:
     """Legge un file .item, in formato JSON, per ogni installazione."""
     for path in sorted(manifests.glob("*.item")):
         _read(path, _epic_game, result)
+
+
+def steam_updates(steam: Path | None = None) -> set[int]:
+    """Gli id dei giochi installati che Steam deve aggiornare.
+
+    Lo decide Steam quando è aperto: qui si legge solo l'ultima cosa che ha scritto.
+    """
+    steam = steam or steam_folder()
+    updates = set()
+    for path in _steam_manifests(steam, Installed()) if steam else []:
+        try:
+            values = _steam_values(path.read_text(encoding="utf-8-sig"))
+            flags = int(values["stateflags"])
+            if flags & _FULLY_INSTALLED and flags & _UPDATE_REQUIRED:
+                updates.add(int(values["appid"]))
+        except (OSError, ValueError, KeyError):
+            continue  # Steam può star scrivendo il file: si rilegge la prossima volta
+    return updates
 
 
 def _read(path: Path, parse: Callable[[str], Game | None], result: Installed) -> None:
@@ -65,6 +85,14 @@ def _read(path: Path, parse: Callable[[str], Game | None], result: Installed) ->
         return
     if game:
         result.games.append(game)
+
+
+def _steam_manifests(steam: Path, result: Installed) -> list[Path]:
+    return [
+        path
+        for library in _steam_libraries(steam, result)
+        for path in sorted((library / "steamapps").glob("appmanifest_*.acf"))
+    ]
 
 
 def _steam_libraries(steam: Path, result: Installed) -> list[Path]:
@@ -82,10 +110,15 @@ def _steam_libraries(steam: Path, result: Installed) -> list[Path]:
     return list({folder.resolve(): folder for folder in folders}.values())
 
 
-def _steam_game(text: str) -> Game | None:
+def _steam_values(text: str) -> dict[str, str]:
     values: dict[str, str] = {}
     for key, value in _pairs(text):
         values.setdefault(key.lower(), value)  # contano i primi, non quelli annidati
+    return values
+
+
+def _steam_game(text: str) -> Game | None:
+    values = _steam_values(text)
     app_id = int(values["appid"])
     installed = int(values["stateflags"]) & _FULLY_INSTALLED
     if not installed or _STEAM_TOOLS.match(values["name"]):

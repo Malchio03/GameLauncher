@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSettings, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -24,7 +24,14 @@ from launcher.models import Game, unique_categories
 from launcher.platforms import LaunchError, launch_game
 from launcher.playtime import Playtime, PlaytimeError, read_playtime
 from launcher.storage import LibraryError, load_games, save_games
-from launcher.stores import Installed, find_installed, only_new, store_name
+from launcher.stores import (
+    STEAM_DOWNLOADS,
+    Installed,
+    find_installed,
+    only_new,
+    steam_app_id,
+    store_name,
+)
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.details_view import DetailsView
@@ -62,10 +69,12 @@ STYLE = """
 #sidebar::item { padding: 7px 6px; border: none; }
 #sidebar::item:selected { background: #262626; color: white; }
 #gridArea, #gridArea > QWidget > QWidget { background: black; }
-#gridArea QScrollBar:vertical { background: black; width: 10px; }
-#gridArea QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; min-height: 30px; }
-#gridArea QScrollBar::add-line, #gridArea QScrollBar::sub-line { height: 0; }
-#gridArea QScrollBar::add-page, #gridArea QScrollBar::sub-page { background: none; }
+#gridArea QScrollBar:vertical, #sidebar QScrollBar:vertical { background: black; width: 10px; }
+#gridArea QScrollBar::handle:vertical, #sidebar QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; min-height: 30px; }
+#gridArea QScrollBar::add-line, #gridArea QScrollBar::sub-line,
+#sidebar QScrollBar::add-line, #sidebar QScrollBar::sub-line { height: 0; }
+#gridArea QScrollBar::add-page, #gridArea QScrollBar::sub-page,
+#sidebar QScrollBar::add-page, #sidebar QScrollBar::sub-page { background: none; }
 """
 
 
@@ -80,6 +89,7 @@ class MainWindow(QMainWindow):
         read_playtime: Callable[[str], Playtime | None] = read_playtime,
         genre_fetcher: GenreFetcher | None = None,  # senza, i generi non si cercano
         tracker: PlayTracker | None = None,  # senza, le ore non si misurano
+        find_updates: Callable[[], set[int]] = set,  # id di Steam da aggiornare
     ) -> None:
         super().__init__()
         self._library_path = library_path
@@ -96,6 +106,8 @@ class MainWindow(QMainWindow):
         self._tracker = tracker
         if tracker:
             tracker.updated.connect(self._on_hours_updated)
+        self._find_updates = find_updates
+        self._updates = find_updates()
         self._notes: dict[str, str] = {}
         self._games = load_games(library_path)
         # La sezione aperta nel carosello, o None se mostra tutti i giochi.
@@ -148,6 +160,7 @@ class MainWindow(QMainWindow):
         self.details.launch_requested.connect(self._play)
         self.details.favorite_requested.connect(self._toggle_favorite)
         self.details.to_finish_requested.connect(self._toggle_to_finish)
+        self.details.update_requested.connect(self._open_downloads)
         self.details.edit_requested.connect(self._edit_game)
         # La vista da cui si è aperta la scheda, per poterci tornare.
         self._before_details: QWidget = self.carousel
@@ -209,6 +222,12 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self.intro.setGeometry(self.rect())
 
+    def changeEvent(self, event) -> None:
+        """Tornando da Steam, un gioco può essere stato aggiornato."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self._check_updates()
+
     def closeEvent(self, event) -> None:
         if self._tracker:
             self._tracker.save()
@@ -265,8 +284,11 @@ class MainWindow(QMainWindow):
         if not self._in_details():
             self._before_details = self.views.currentWidget()
         self._load_playtime(game)
-        self.details.set_game(game)
+        self._show_details(game)
         self._show_view(self.details, self._section)
+
+    def _show_details(self, game: Game) -> None:
+        self.details.set_game(game, needs_update=game.id in self._to_update())
 
     def _load_playtime(self, game: Game) -> None:
         try:
@@ -293,7 +315,7 @@ class MainWindow(QMainWindow):
         game = self.details.game()
         if self._in_details() and game and game.id == game_id:
             self._load_playtime(game)
-            self.details.set_game(game)
+            self._show_details(game)
 
     def _shown_game(self) -> Game | None:
         """Il gioco scelto nella vista attuale."""
@@ -384,7 +406,9 @@ class MainWindow(QMainWindow):
     def _refresh(self) -> None:
         """Aggiorna le due viste con i giochi che corrispondono alla ricerca."""
         query = self.search_edit.text().strip().casefold()
-        self.library.set_games(self._games, query)
+        to_update = self._to_update()
+        self.library.set_games(self._games, query, to_update)
+        self.carousel.set_to_update(to_update)
         if self._section and not self.library.games_in(self._section):
             # L'ultimo gioco della sezione è stato tolto: non c'è più niente da scorrere.
             self._section = None
@@ -393,7 +417,7 @@ class MainWindow(QMainWindow):
             else:
                 self.views.setCurrentWidget(self.library)
         if self._in_details() and (game := self._current_version(self.details.game())):
-            self.details.set_game(game)
+            self._show_details(game)
         self._update_navigation()
 
         games = self.library.games_in(self._section or ALL)
@@ -428,6 +452,8 @@ class MainWindow(QMainWindow):
             tr("Togli da «Da finire»") if game.to_finish else tr("Segna come da finire"),
             lambda: self._toggle_to_finish(game),
         )
+        if game.id in self._to_update():
+            menu.addAction(tr("Apri i download di Steam"), self._open_downloads)
         menu.addAction(tr("Modifica…"), lambda: self._edit_game(game))
         menu.addAction(tr("Rimuovi dalla libreria…"), lambda: self._remove_game(game))
         menu.exec(position)
@@ -510,7 +536,7 @@ class MainWindow(QMainWindow):
             self._request_genres(edited)
             if self._in_details() and edited.executable != game.executable:
                 self._load_playtime(edited)
-                self.details.set_game(edited)
+                self._show_details(edited)
 
     def _remove_game(self, game: Game) -> None:
         answer = QMessageBox.question(
@@ -523,6 +549,26 @@ class MainWindow(QMainWindow):
         )
         if answer == QMessageBox.StandardButton.Yes:
             self._save([other for other in self._games if other.id != game.id])
+
+    # --- aggiornamenti ---------------------------------------------------
+
+    def _check_updates(self) -> None:
+        updates = self._find_updates()
+        if updates != self._updates:
+            self._updates = updates
+            self._refresh()
+
+    def _to_update(self) -> set[str]:
+        """Gli id dei giochi in libreria che Steam deve aggiornare."""
+        if not self._updates:
+            return set()
+        return {game.id for game in self._games if steam_app_id(game.executable) in self._updates}
+
+    def _open_downloads(self) -> None:
+        try:
+            self._launch(STEAM_DOWNLOADS)
+        except LaunchError as error:
+            QMessageBox.warning(self, tr("Impossibile aprire Steam"), str(error))
 
     # --- copertine -------------------------------------------------------
 

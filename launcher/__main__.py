@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from launcher.i18n import AUTOMATIC, set_language, tr
 from launcher.playtime import PlaytimeStore
 from launcher.storage import LibraryError
+from launcher.stores import steam_updates
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.fonts import install_fonts
 from launcher.ui.genre_fetcher import GenreFetcher
@@ -36,6 +37,7 @@ def main() -> int:
             settings,
             genre_fetcher=GenreFetcher(),
             tracker=PlayTracker(PlaytimeStore(data_dir / "playtime.json")),
+            find_updates=steam_updates,
         )
     except LibraryError as error:
         # Meglio fermarsi che aprire una libreria vuota e sovrascrivere il file.

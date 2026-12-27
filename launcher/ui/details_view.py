@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -25,6 +26,7 @@ class DetailsView(QWidget):
     launch_requested = Signal(object)  # gioco
     favorite_requested = Signal(object)  # gioco
     to_finish_requested = Signal(object)  # gioco
+    update_requested = Signal()
     edit_requested = Signal(object)  # gioco
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -41,6 +43,8 @@ class DetailsView(QWidget):
         self.last_played = _label("gameValue")
         self.source = _label("gameValue")
 
+        self.update_button = QPushButton()
+        self.update_button.clicked.connect(self.update_requested)
         self.to_finish = Toggle()
         self.to_finish.clicked.connect(self._ask_to_finish)
 
@@ -58,7 +62,18 @@ class DetailsView(QWidget):
         self._facts = QFormLayout()
         self._facts.setHorizontalSpacing(24)
         self._facts.setVerticalSpacing(10)
-        for value in (self.hours, self.last_played, self.source, self.to_finish):
+        # I testi usano tutta la larghezza e vanno a capo; il pulsante resta com'è.
+        self._facts.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
+        self.update_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        for value in (
+            self.hours,
+            self.last_played,
+            self.source,
+            self.update_button,
+            self.to_finish,
+        ):
             self._facts.addRow(QLabel(), value)
 
         # Senza un valore proprio erediterebbero lo spazio largo della vista.
@@ -94,7 +109,7 @@ class DetailsView(QWidget):
         self._playtime = playtime
         self._message = message
 
-    def set_game(self, game: Game) -> None:
+    def set_game(self, game: Game, needs_update: bool = False) -> None:
         """Riscrive la scheda, anche quando cambia la lingua."""
         if self._game is None or (game.name, game.cover) != (self._game.name, self._game.cover):
             self._show_cover(game)
@@ -110,6 +125,7 @@ class DetailsView(QWidget):
             (self.hours, tr("Ore totali") if from_steam else tr("Ore misurate")),
             (self.last_played, tr("Ultima partita")),
             (self.source, tr("Si avvia da")),
+            (self.update_button, tr("Aggiornamento")),
             (self.to_finish, tr("Da finire")),
         ):
             self._facts.labelForField(value).setText(title)
@@ -122,6 +138,10 @@ class DetailsView(QWidget):
             )
         self.source.setText(store_name(game.executable) or game.executable)
 
+        self.update_button.setText(tr("Apri i download di Steam"))
+        if not needs_update and self.focusWidget() is self.update_button:
+            self.play_button.setFocus()  # sta per sparire: la tastiera non deve perdersi
+        self._facts.setRowVisible(self.update_button, needs_update)
         self.to_finish.setChecked(game.to_finish)
         self.to_finish.setAccessibleName(tr("Da finire"))
 

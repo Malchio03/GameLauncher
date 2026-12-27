@@ -123,3 +123,14 @@ def test_games_to_finish_have_their_own_section(view):
     assert shown(view) == [("Da finire", ["Alien"])]
     view.set_games([DOOM], "")
     assert "Nessun gioco da finire" in view.grid.accessibleName()
+
+
+def test_games_to_update_are_listed_only_when_there_are_some(view):
+    assert "Da aggiornare" not in dict(entries(view))
+    view.set_games([DOOM, CELESTE, ALIEN], "", {DOOM.id})
+    assert ("Da aggiornare", "1") in entries(view)
+    assert shown(view)[0] == ("Da aggiornare", ["Doom"])
+
+    view.choose("to_update")
+    view.set_games([DOOM, CELESTE, ALIEN], "")
+    assert view.chosen() == "all"

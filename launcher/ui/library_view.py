@@ -1,5 +1,7 @@
 """Vista a categorie: barra laterale a sinistra, copertine a destra."""
 
+from collections.abc import Collection
+
 from PySide6.QtCore import QPoint, QRect, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -21,6 +23,7 @@ from launcher.ui.cover_grid import CoverGrid, Section
 ALL = "all"
 FAVORITES = "favorites"
 TO_FINISH = "to_finish"
+TO_UPDATE = "to_update"
 UNCATEGORIZED = "uncategorized"
 CATEGORY = "category:"
 
@@ -35,6 +38,7 @@ class LibraryView(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._games: list[Game] = []
+        self._to_update: set[str] = set()  # gli id dei giochi
         self._query = ""
 
         self.sidebar = QTreeWidget()
@@ -69,10 +73,13 @@ class LibraryView(QWidget):
         layout.addWidget(self.sidebar)
         layout.addWidget(self._scroll, stretch=1)
 
-    def set_games(self, games: list[Game], query: str) -> None:
+    def set_games(
+        self, games: list[Game], query: str, to_update: Collection[str] = ()
+    ) -> None:
         """La barra mostra tutta la libreria, la griglia solo ciò che si cerca."""
         self._games = sorted(games, key=lambda game: game.name.casefold())
         self._query = query
+        self._to_update = set(to_update)
         self._refresh_sidebar()
         self._refresh_grid()
 
@@ -112,6 +119,8 @@ class LibraryView(QWidget):
             self._add_entry(tr("Tutti i giochi"), ALL)
             self._add_entry(tr("Preferiti"), FAVORITES)
             self._add_entry(tr("Da finire"), TO_FINISH)
+            if self._to_update:
+                self._add_entry(tr("Da aggiornare"), TO_UPDATE)
             categories = self._categories()
             if categories:
                 self._add_heading(tr("Categorie"))
@@ -150,6 +159,8 @@ class LibraryView(QWidget):
             return [game for game in self._games if game.favorite]
         if key == TO_FINISH:
             return [game for game in self._games if game.to_finish]
+        if key == TO_UPDATE:
+            return [game for game in self._games if game.id in self._to_update]
         if key == UNCATEGORIZED:
             return [game for game in self._games if not game.categories]
         return [
@@ -164,7 +175,7 @@ class LibraryView(QWidget):
         chosen = self.chosen()
         categories = self._categories()
         if chosen == ALL and categories:
-            keys = [(tr("Da finire"), TO_FINISH)]
+            keys = [(tr("Da aggiornare"), TO_UPDATE), (tr("Da finire"), TO_FINISH)]
             keys += [(name, CATEGORY + key) for key, name in categories.items()]
             keys.append((tr("Senza categoria"), UNCATEGORIZED))
         else:
