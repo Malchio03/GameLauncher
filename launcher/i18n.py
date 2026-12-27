@@ -24,6 +24,18 @@ _ENGLISH = {
     "Opzioni": "Options",
     "Invio": "Enter",
     "Tasto destro": "Right click",
+    "Scheda": "Details",
+    "Scheda del gioco": "Game details",
+    "Scegli": "Select",
+    "Torna indietro": "Go back",
+    "Ore totali": "Total time",
+    "Ultima partita": "Last played",
+    "Si avvia da": "Starts from",
+    "Mai giocato": "Never played",
+    "Steam non le ha ancora salvate": "Not saved by Steam yet",
+    "Per ora solo per i giochi Steam": "Steam games only, for now",
+    "Impossibile leggere le ore di Steam: {error}": "Could not read the playtime from Steam: {error}",
+    "parentesi non corrispondenti": "mismatched braces",
     "Torna al carosello": "Back to carousel",
     "Torna alle categorie": "Back to categories",
     "Torna a tutti i giochi": "Back to all games",
@@ -107,6 +119,11 @@ def set_language(choice: str) -> None:
 
 def current_language() -> str:
     return _language
+
+
+def locale() -> QLocale:
+    """Per scrivere le date nella lingua scelta."""
+    return QLocale(_language)
 
 
 def _system_language() -> str:

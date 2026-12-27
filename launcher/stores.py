@@ -36,7 +36,7 @@ class Installed:
 def find_installed() -> Installed:
     """I giochi installati su questo computer."""
     result = Installed()
-    steam = _steam_folder()
+    steam = steam_folder()
     if steam:
         find_steam_games(steam, result)
     find_epic_games(_epic_manifests_folder(), result)
@@ -138,6 +138,12 @@ def steam_app_id(executable: str) -> int | None:
     return int(code) if store == "steam" and code.isdecimal() else None
 
 
+def store_name(executable: str) -> str | None:
+    """Il negozio che avvia il gioco, o None se è un file qualsiasi."""
+    store = _target(executable).partition(":")[0]
+    return {"steam": "Steam", "epic": "Epic Games"}.get(store)
+
+
 def _target(executable: str) -> str:
     """Che cosa avvia davvero: "steam:620", "epic:fortnite" o il percorso del file."""
     address = _shortcut_address(executable)
@@ -164,7 +170,7 @@ def _shortcut_address(executable: str) -> str:
 # --- dove cercare --------------------------------------------------------
 
 
-def _steam_folder() -> Path | None:
+def steam_folder() -> Path | None:
     if sys.platform == "win32":
         import winreg  # esiste solo su Windows
 

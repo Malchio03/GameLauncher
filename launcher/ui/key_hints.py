@@ -29,8 +29,10 @@ class Key(Enum):
     ENTER = auto()
     RIGHT_CLICK = auto()
     ESCAPE = auto()
+    DETAILS = auto()
 
 
+LETTERS = {Key.ESCAPE: "Esc", Key.DETAILS: "I"}
 ARROW_ANGLES = {Key.RIGHT: 0, Key.DOWN: 90, Key.LEFT: 180, Key.UP: 270}
 
 
@@ -97,7 +99,7 @@ def _key_name(key: Key) -> str:
         Key.DOWN: "↓",
         Key.ENTER: tr("Invio"),
         Key.RIGHT_CLICK: tr("Tasto destro"),
-        Key.ESCAPE: "Esc",
+        **LETTERS,
     }[key]
 
 
@@ -122,9 +124,9 @@ def _paint_key(painter: QPainter, key: Key, area: QRectF) -> None:
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     painter.setPen(pen)
-    if key is Key.ESCAPE:
+    if key in LETTERS:
         painter.setFont(_font(11, bold=True))
-        painter.drawText(area, Qt.AlignmentFlag.AlignCenter, "Esc")
+        painter.drawText(area, Qt.AlignmentFlag.AlignCenter, LETTERS[key])
     else:
         painter.translate(area.center())  # da qui (0, 0) è il centro del tasto
         if key is Key.ENTER:

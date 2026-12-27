@@ -22,10 +22,12 @@ from PySide6.QtWidgets import (
 from launcher.i18n import AUTOMATIC, set_language, tr
 from launcher.models import Game, unique_categories
 from launcher.platforms import LaunchError, launch_game
+from launcher.playtime import Playtime, PlaytimeError, read_playtime
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import Installed, find_installed, only_new
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
+from launcher.ui.details_view import DetailsView
 from launcher.ui.game_dialog import GameDialog
 from launcher.ui.genre_fetcher import GenreFetcher
 from launcher.ui.icons import home_icon
@@ -48,6 +50,13 @@ STYLE = """
 #content QPushButton:hover { background: #2c2c2c; }
 #content QPushButton#back { font-size: 18px; padding: 2px 14px 5px; }
 #content QPushButton#home { padding: 6px 13px; }
+#content QPushButton#play { background: white; color: black; border-color: white; }
+#content QPushButton#play:hover { background: #d8d8d8; }
+#content QPushButton#play:focus { border-color: #5b9dff; }
+#content QLabel#gameName { color: white; font-size: 32px; }
+#content QLabel#gameTags { font-size: 14px; }
+#content QLabel#gameHours { color: white; font-size: 18px; }
+#content QLabel#gameValue { color: white; }
 #sidebar { background: #0c0c0c; color: #c8c8c8; border: none; padding: 4px 10px; font-size: 14px; }
 #sidebar::item { padding: 7px 6px; border: none; }
 #sidebar::item:selected { background: #262626; color: white; }
@@ -67,12 +76,14 @@ class MainWindow(QMainWindow):
         settings: QSettings,
         launch: Callable[[str], None] = launch_game,
         find_installed: Callable[[], Installed] = find_installed,
+        read_playtime: Callable[[str], Playtime | None] = read_playtime,
         genre_fetcher: GenreFetcher | None = None,  # senza, i generi non si cercano
     ) -> None:
         super().__init__()
         self._library_path = library_path
         self._launch = launch
         self._find_installed = find_installed
+        self._read_playtime = read_playtime
         self._fetcher = cover_fetcher
         self._settings = settings
         self._fetcher.found.connect(self._on_cover_found)
@@ -87,6 +98,7 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("Game Launcher")
         self.resize(1120, 680)
+        self.setMinimumWidth(720)  # i comandi in basso devono starci tutti
 
         # I testi vengono scritti da _retranslate(), anche quando cambia la lingua.
         self.heading = QLabel()
@@ -127,10 +139,18 @@ class MainWindow(QMainWindow):
         self.library.menu_requested.connect(self._show_menu)
         self.library.section_requested.connect(self._open_section)
 
-        # Una vista alla volta: il carosello oppure le categorie.
+        self.details = DetailsView()
+        self.details.launch_requested.connect(self._play)
+        self.details.favorite_requested.connect(self._toggle_favorite)
+        self.details.edit_requested.connect(self._edit_game)
+        # La vista da cui si è aperta la scheda, per poterci tornare.
+        self._before_details: QWidget = self.carousel
+
+        # Una vista alla volta: il carosello, le categorie o la scheda di un gioco.
         self.views = QStackedWidget()
         self.views.addWidget(self.carousel)
         self.views.addWidget(self.library)
+        self.views.addWidget(self.details)
         self.search_edit.returnPressed.connect(
             lambda: self.views.currentWidget().setFocus()
         )
@@ -217,11 +237,36 @@ class MainWindow(QMainWindow):
         self.carousel.select(0)
 
     def _go_back(self) -> None:
-        """Un passo indietro: sezione, categorie, carosello iniziale."""
-        if self._section:
+        """Un passo indietro: scheda, sezione, categorie, carosello iniziale."""
+        if self._in_details():
+            self._show_view(self._before_details, self._section)
+        elif self._section:
             self._show_library()
         else:
             self._show_home()
+
+    def _in_details(self) -> bool:
+        return self.views.currentWidget() is self.details
+
+    def _open_details(self, game: Game) -> None:
+        if not self._in_details():
+            self._before_details = self.views.currentWidget()
+        self._load_playtime(game)
+        self.details.set_game(game)
+        self._show_view(self.details, self._section)
+
+    def _load_playtime(self, game: Game) -> None:
+        try:
+            self.details.set_playtime(self._read_playtime(game.executable))
+        except PlaytimeError as error:
+            self.details.set_playtime(None, str(error))
+
+    def _shown_game(self) -> Game | None:
+        """Il gioco scelto nella vista attuale."""
+        if self.views.currentWidget() is self.library:
+            cell = self.library.grid.current_cell()
+            return cell.game if cell else None
+        return self.carousel.current_game()
 
     def _show_view(self, view: QWidget, section: str | None) -> None:
         self._section = section
@@ -232,10 +277,25 @@ class MainWindow(QMainWindow):
     def _update_navigation(self) -> None:
         """Titolo, pulsanti e suggerimenti adatti a ciò che si sta guardando."""
         in_library = self.views.currentWidget() is self.library
-        at_home = not in_library and not self._section
-        self.home_button.setVisible(self._section is not None)
+        in_details = self._in_details()
+        at_home = not in_library and not in_details and not self._section
+        self.home_button.setVisible(in_details or self._section is not None)
         self.back_button.setVisible(not at_home)
         self.library_button.setVisible(at_home)
+        for widget in (self.search_edit, self.import_button, self.add_button):
+            widget.setVisible(not in_details)
+        if in_details:
+            self.heading.setText(tr("Scheda del gioco"))
+            self.back_button.setToolTip(tr("Torna indietro"))
+            self.hints.set_hints(
+                [
+                    Hint((Key.LEFT, Key.RIGHT), tr("Scorri")),
+                    Hint((Key.ENTER,), tr("Scegli")),
+                    Hint((Key.ESCAPE,), tr("Torna indietro")),
+                ]
+            )
+            return
+
         self.heading.setText(
             self.library.title_of(self._section) if self._section else tr("I miei giochi")
         )
@@ -248,6 +308,7 @@ class MainWindow(QMainWindow):
         hints = [
             Hint(arrows, tr("Scorri")),
             Hint((Key.ENTER,), tr("Avvia")),
+            Hint((Key.DETAILS,), tr("Scheda")),
             Hint((Key.RIGHT_CLICK,), tr("Opzioni")),
         ]
         if not at_home:
@@ -258,6 +319,9 @@ class MainWindow(QMainWindow):
         """Riceve i tasti che le viste non usano."""
         if event.key() == Qt.Key.Key_Escape:
             self._go_back()
+        elif event.key() == Qt.Key.Key_I and not self._in_details():
+            if game := self._shown_game():
+                self._open_details(game)
         else:
             super().keyPressEvent(event)
 
@@ -290,7 +354,12 @@ class MainWindow(QMainWindow):
         if self._section and not self.library.games_in(self._section):
             # L'ultimo gioco della sezione è stato tolto: non c'è più niente da scorrere.
             self._section = None
-            self.views.setCurrentWidget(self.library)
+            if self._in_details():
+                self._before_details = self.library  # la scheda resta aperta
+            else:
+                self.views.setCurrentWidget(self.library)
+        if self._in_details() and (game := self._current_version(self.details.game())):
+            self.details.set_game(game)
         self._update_navigation()
 
         games = self.library.games_in(self._section or ALL)
@@ -316,6 +385,7 @@ class MainWindow(QMainWindow):
     def _show_menu(self, game: Game, position: QPoint) -> None:
         menu = QMenu(self)
         menu.addAction(tr("Avvia"), lambda: self._play(game))
+        menu.addAction(tr("Scheda del gioco"), lambda: self._open_details(game))
         menu.addAction(
             tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti"),
             lambda: self._toggle_favorite(game),
@@ -391,6 +461,9 @@ class MainWindow(QMainWindow):
         if self._replace_game(edited):
             self._request_cover(edited)
             self._request_genres(edited)
+            if self._in_details() and edited.executable != game.executable:
+                self._load_playtime(edited)
+                self.details.set_game(edited)
 
     def _remove_game(self, game: Game) -> None:
         answer = QMessageBox.question(

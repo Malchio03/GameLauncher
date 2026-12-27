@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMessageBox
 from launcher.i18n import set_language
 from launcher.models import Game
 from launcher.platforms import LaunchError
+from launcher.playtime import Playtime, PlaytimeError
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import Installed
 from launcher.ui import main_window
@@ -382,13 +383,97 @@ def test_hints_follow_the_view_and_fit_the_smallest_window(
     def keys():
         return [hint.keys for hint in window.hints.hints()]
 
-    home = [(Key.LEFT, Key.RIGHT), (Key.ENTER,), (Key.RIGHT_CLICK,)]
+    home = [(Key.LEFT, Key.RIGHT), (Key.ENTER,), (Key.DETAILS,), (Key.RIGHT_CLICK,)]
     assert keys() == home
 
     window._show_library()
     assert keys()[0] == (Key.LEFT, Key.UP, Key.DOWN, Key.RIGHT)
     assert keys()[-1] == (Key.ESCAPE,)
-    assert window.hints.sizeHint().width() - MARGIN <= window.minimumSizeHint().width()
+    assert window.hints.sizeHint().width() - MARGIN <= window.minimumWidth()
+
+
+def test_details_open_and_close_where_you_were(library, fetcher, settings, sorted_library):
+    window = MainWindow(library, fetcher, settings, read_playtime=lambda _: Playtime(90))
+    window._open_section("category:horror")
+    window.carousel.select(1)
+
+    QTest.keyClick(window.carousel, Qt.Key.Key_I)
+    assert window.views.currentWidget() is window.details
+    assert window.details.game().name == "Doom"
+    assert window.details.hours.text() == "1 h 30 min"
+    assert visible_buttons(window) == ["casa", "indietro"]
+    assert window.search_edit.isHidden()
+
+    QTest.keyClick(window.details.play_button, Qt.Key.Key_Escape)
+    assert window.views.currentWidget() is window.carousel
+    assert names(window) == ["Alien", "Doom"]
+    assert window.carousel.current_game().name == "Doom"
+    assert not window.search_edit.isHidden()
+
+
+def test_details_stay_open_when_their_section_empties(
+    library, fetcher, settings, sorted_library
+):
+    window = MainWindow(library, fetcher, settings, read_playtime=lambda _: None)
+    window._open_section("favorites")
+    window._open_details(sorted_library[1])
+
+    window.details.favorite_button.click()
+
+    assert window.views.currentWidget() is window.details
+    assert window.details.favorite_button.text() == "Aggiungi ai preferiti"
+    window.back_button.click()
+    assert window.views.currentWidget() is window.library
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_details_buttons_fit_the_smallest_window(
+    library, fetcher, settings, sorted_library, language
+):
+    set_language(language)
+    window = MainWindow(library, fetcher, settings, read_playtime=lambda _: None)
+    window.resize(window.minimumWidth(), 560)
+    window.show()
+    window._open_details(sorted_library[0])
+    window.grab()  # calcola le posizioni
+
+    details = window.details
+    for button in (details.play_button, details.favorite_button, details.edit_button):
+        assert button.width() >= button.sizeHint().width()
+
+
+def test_unreadable_hours_do_not_block_the_details(
+    library, fetcher, settings, sorted_library
+):
+    def broken(_):
+        raise PlaytimeError("file rovinato")
+
+    launched = []
+    window = MainWindow(
+        library, fetcher, settings, launch=launched.append, read_playtime=broken
+    )
+    window._open_details(sorted_library[0])
+    assert window.details.hours.text() == "file rovinato"
+
+    QTest.keyClick(window.details.play_button, Qt.Key.Key_Return)
+    assert launched == [sorted_library[0].executable]
+
+
+def test_editing_from_the_details_reads_the_hours_again(
+    library, fetcher, settings, sorted_library, monkeypatch
+):
+    hours = {"steam://rungameid/1": Playtime(60)}
+    window = MainWindow(library, fetcher, settings, read_playtime=hours.get)
+    game = sorted_library[0]
+    window._open_details(game)
+    assert window.details.hours.text() == "Per ora solo per i giochi Steam"
+
+    edited = replace(game, executable="steam://rungameid/1")
+    monkeypatch.setattr(main_window, "GameDialog", fake_dialog(edited))
+    window.details.edit_button.click()
+
+    assert window.details.hours.text() == "1 h"
+    assert window.details.source.text() == "Steam"
 
 
 def test_search_works_in_both_views(library, fetcher, settings, sorted_library):

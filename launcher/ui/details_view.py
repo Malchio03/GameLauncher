@@ -1,0 +1,168 @@
+"""La scheda di un gioco: copertina, ore di gioco e azioni."""
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import (
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from launcher.i18n import locale, tr
+from launcher.models import Game
+from launcher.playtime import Playtime
+from launcher.stores import store_name
+from launcher.ui.covers import cover_pixmap
+
+COVER = QSize(260, 390)
+
+
+class DetailsView(QWidget):
+    launch_requested = Signal(object)  # gioco
+    favorite_requested = Signal(object)  # gioco
+    edit_requested = Signal(object)  # gioco
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._game: Game | None = None
+        self._playtime: Playtime | None = None
+        self._error = ""
+
+        self.cover = QLabel()
+        self.cover.setFixedSize(COVER)
+        self.name = _label("gameName")
+        self.tags = _label("gameTags")
+        self.hours = _label("gameHours")
+        self.last_played = _label("gameValue")
+        self.source = _label("gameValue")
+
+        self.play_button = QPushButton()
+        self.play_button.setObjectName("play")
+        self.play_button.clicked.connect(lambda: self.launch_requested.emit(self._game))
+        self.favorite_button = QPushButton()
+        self.favorite_button.clicked.connect(
+            lambda: self.favorite_requested.emit(self._game)
+        )
+        self.edit_button = QPushButton()
+        self.edit_button.clicked.connect(lambda: self.edit_requested.emit(self._game))
+        self.setFocusProxy(self.play_button)
+
+        self._facts = QFormLayout()
+        self._facts.setHorizontalSpacing(24)
+        self._facts.setVerticalSpacing(10)
+        for value in (self.hours, self.last_played, self.source):
+            self._facts.addRow(QLabel(), value)
+
+        # Senza un valore proprio erediterebbero lo spazio largo della vista.
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        for button in (self.play_button, self.favorite_button, self.edit_button):
+            buttons.addWidget(button)
+        buttons.addStretch()
+
+        text = QVBoxLayout()
+        text.setSpacing(6)
+        text.addStretch()
+        text.addWidget(self.name)
+        text.addWidget(self.tags)
+        text.addSpacing(20)
+        text.addLayout(self._facts)
+        text.addSpacing(24)
+        text.addLayout(buttons)
+        text.addStretch()
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(40)
+        layout.addStretch(1)
+        layout.addWidget(self.cover)
+        layout.addLayout(text, stretch=4)
+
+    def game(self) -> Game | None:
+        return self._game
+
+    def set_playtime(self, playtime: Playtime | None, error: str = "") -> None:
+        self._playtime = playtime
+        self._error = error
+
+    def set_game(self, game: Game) -> None:
+        """Riscrive la scheda, anche quando cambia la lingua."""
+        if self._game is None or (game.name, game.cover) != (self._game.name, self._game.cover):
+            self._show_cover(game)
+        self._game = game
+
+        self.name.setText(game.name)
+        tags = [tr("Preferito")] if game.favorite else []
+        self.tags.setText("  ·  ".join([*tags, *game.categories]))
+        self.tags.setVisible(bool(self.tags.text()))
+
+        for value, title in (
+            (self.hours, tr("Ore totali")),
+            (self.last_played, tr("Ultima partita")),
+            (self.source, tr("Si avvia da")),
+        ):
+            self._facts.labelForField(value).setText(title)
+        self.hours.setText(self._hours_text(game))
+        last = self._playtime.last_played if self._playtime else None
+        self._facts.setRowVisible(self.last_played, last is not None)
+        if last:
+            self.last_played.setText(
+                locale().toString(last.date(), locale().FormatType.LongFormat)
+            )
+        self.source.setText(store_name(game.executable) or game.executable)
+
+        self.play_button.setText(tr("Avvia"))
+        self.favorite_button.setText(
+            tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti")
+        )
+        self.edit_button.setText(tr("Modifica…"))
+
+    def _show_cover(self, game: Game) -> None:
+        ratio = self.devicePixelRatioF()
+        image = cover_pixmap(game).scaled(
+            COVER * ratio,
+            Qt.AspectRatioMode.IgnoreAspectRatio,  # le proporzioni sono già 2:3
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        image.setDevicePixelRatio(ratio)
+        self.cover.setPixmap(image)
+
+    def _hours_text(self, game: Game) -> str:
+        if self._error:
+            return self._error
+        if self._playtime:
+            return format_minutes(self._playtime.minutes)
+        if store_name(game.executable) == "Steam":
+            return tr("Steam non le ha ancora salvate")
+        return tr("Per ora solo per i giochi Steam")
+
+    def keyPressEvent(self, event) -> None:
+        # Fuori dalle finestre di dialogo Qt preme i pulsanti solo con Spazio.
+        button = self.focusWidget()
+        is_enter = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        if is_enter and isinstance(button, QPushButton):
+            if not event.isAutoRepeat():
+                button.click()
+        else:
+            super().keyPressEvent(event)
+
+
+def format_minutes(minutes: int) -> str:
+    """Da 2550 a "42 h 30 min"."""
+    if not minutes:
+        return tr("Mai giocato")
+    hours, rest = divmod(minutes, 60)
+    parts = [f"{hours} h"] if hours else []
+    if rest:
+        parts.append(f"{rest} min")
+    return " ".join(parts)
+
+
+def _label(name: str) -> QLabel:
+    label = QLabel()
+    label.setObjectName(name)
+    label.setTextFormat(Qt.TextFormat.PlainText)  # un nome come "<b>" resta com'è
+    label.setWordWrap(True)
+    return label
