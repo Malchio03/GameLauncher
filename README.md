@@ -4,7 +4,7 @@
 
 **[Italiano](#italiano)** · **[English](#english)**
 
-![Demo: animazione iniziale, carosello e ricerca / opening animation, carousel and search](docs/demo.gif)
+![Demo: animazione iniziale, carosello, scheda, categorie e temi / opening animation, carousel, details, categories and themes](docs/demo.gif)
 
 ---
 
@@ -29,10 +29,16 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 - Ricerca, modifica e rimozione dei giochi (i file del gioco non vengono mai toccati)
 - Animazione iniziale con un pianeta di stelle
 - Interfaccia in italiano e in inglese: segue la lingua del sistema, oppure la scegli in **Impostazioni**
-- Tema, colore, stelle e animazione iniziale da personalizzare in **Impostazioni**
+- **Sei temi**, più colore dei pulsanti, quantità di stelle e durata dell'animazione iniziale, in **Impostazioni**
 - Nessun account: la libreria resta sul tuo computer
 
-![Animazione iniziale](docs/intro.png)
+| Categorie | Scheda del gioco |
+|---|---|
+| ![Vista Categorie](docs/categorie.jpg) | ![Scheda del gioco con le ore](docs/scheda.jpg) |
+
+**I temi:** Nero stellato, Blu notte, Grafite, Petrolio, Ametista e Tramonto.
+
+![I sei temi](docs/temi.jpg)
 
 ### Stato del progetto
 
@@ -94,9 +100,11 @@ python3 -m venv .venv
 
 La libreria, le impostazioni e le copertine scaricate stanno in `%APPDATA%\game-launcher\` su Windows e in `~/Library/Application Support/game-launcher/` su macOS.
 
-Per trovare le copertine, il **nome** dei giochi che non ne hanno una (o il loro codice Steam, se importati) viene inviato a Steam. Percorsi e altri dati non vengono inviati.
+Per trovare copertine e generi, il **nome** dei giochi (o il loro codice Steam, se importati) viene inviato a Steam, una volta per gioco. Percorsi e altri dati non vengono inviati.
 
 ### Sviluppo
+
+**Tecnologie:** Python 3.11, [PySide6](https://doc.qt.io/qtforpython-6/) (Qt 6) per interfaccia, disegno e rete, pytest per i test, PyInstaller e GitHub Actions per creare l'`.exe`.
 
 Installa `requirements-dev.txt` al posto di `requirements.txt`, poi esegui i test:
 
@@ -108,12 +116,14 @@ Installa `requirements-dev.txt` al posto di `requirements.txt`, poi esegui i tes
 |---|---|
 | `models.py` | che cos'è un gioco |
 | `storage.py` | salvataggio della libreria |
-| `platforms.py` | avvio dei giochi, diverso per ogni sistema |
-| `steam.py` | scelta della copertina giusta |
-| `stores.py` | ricerca dei giochi installati con Steam ed Epic |
+| `platforms.py` | avvio e chiusura dei giochi, diversi per ogni sistema |
+| `steam.py` | scelta della copertina giusta e dei generi |
+| `stores.py` | giochi installati con Steam ed Epic, e quelli da aggiornare |
+| `playtime.py`, `tracking.py` | ore di gioco |
+| `preferences.py` | scelte fatte nelle Impostazioni |
 | `i18n.py` | traduzioni dell'interfaccia |
 | `tools/make_icon.py` | disegno dell'icona |
-| `ui/` | finestra, carosello, animazioni |
+| `ui/` | finestra, carosello, categorie, temi, animazioni |
 
 Ho creato questo progetto per imparare, con l'aiuto di Claude Opus 5.6.
 
@@ -139,10 +149,18 @@ My desktop was full of `.exe` files, and my games were split between Steam and E
 - **Categories** view, with your games grouped by genre (from Steam), your own categories, favorites, games to finish and Steam games that need an update
 - Search, edit and remove games (the game's own files are never touched)
 - Opening animation with a planet made of stars
-- Theme, color, stars and opening animation can be changed in **Settings**
+- **Six themes**, plus button color, number of stars and length of the opening animation, in **Settings**
 - No account: your library stays on your computer
 
 The interface is available in English and Italian.
+
+| Categories | Game details |
+|---|---|
+| ![Categories view](docs/categorie.jpg) | ![Game details with total time](docs/scheda.jpg) |
+
+**Themes:** Starry black, Midnight blue, Graphite, Teal, Amethyst and Sunset.
+
+![The six themes](docs/temi.jpg)
 
 ### Project status
 
@@ -204,9 +222,11 @@ python3 -m venv .venv
 
 Your library, settings and downloaded covers are stored in `%APPDATA%\game-launcher\` on Windows and in `~/Library/Application Support/game-launcher/` on macOS.
 
-To find covers, the **name** of each game without one (or its Steam ID, if imported) is sent to Steam. Paths and other data are not sent.
+To find covers and genres, the **name** of each game (or its Steam ID, if imported) is sent to Steam, once per game. Paths and other data are not sent.
 
 ### Development
+
+**Built with:** Python 3.11, [PySide6](https://doc.qt.io/qtforpython-6/) (Qt 6) for interface, drawing and networking, pytest for the tests, PyInstaller and GitHub Actions to build the `.exe`.
 
 Install `requirements-dev.txt` instead of `requirements.txt`, then run the tests:
 
@@ -218,12 +238,14 @@ Install `requirements-dev.txt` instead of `requirements.txt`, then run the tests
 |---|---|
 | `models.py` | what a game is |
 | `storage.py` | saving the library |
-| `platforms.py` | launching games, different on each system |
-| `steam.py` | choosing the right cover |
-| `stores.py` | finding games installed with Steam and Epic |
+| `platforms.py` | launching and closing games, different on each system |
+| `steam.py` | choosing the right cover and genres |
+| `stores.py` | games installed with Steam and Epic, and those to update |
+| `playtime.py`, `tracking.py` | time played |
+| `preferences.py` | choices made in Settings |
 | `i18n.py` | interface translations |
 | `tools/make_icon.py` | drawing the icon |
-| `ui/` | window, carousel, animations |
+| `ui/` | window, carousel, categories, themes, animations |
 
 I made this project to learn, with the help of Claude Opus 5.6.
 
