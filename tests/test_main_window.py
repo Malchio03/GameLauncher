@@ -329,6 +329,28 @@ def test_color_and_stars_change_without_restarting(library, fetcher, settings, m
     assert MainWindow(library, fetcher, settings).carousel._stars == []  # è salvato
 
 
+def test_theme_changes_the_background_of_every_view(library, fetcher, settings, monkeypatch):
+    save_games(library, [DOOM])
+    window = MainWindow(library, fetcher, settings)
+    window.resize(1000, 600)
+    views = [window._show_home, window._show_library, lambda: window._open_details(DOOM)]
+
+    def corners():
+        """Un punto vuoto in basso a destra, vista per vista."""
+        colors = []
+        for show in views:
+            show()
+            colors.append(window.grab().toImage().pixelColor(960, 520).name())
+        return colors
+
+    assert corners() == ["#000000"] * 3
+    choose(monkeypatch, Preferences(theme="blue", stars="none"))
+    window._open_settings()
+    blue = corners()
+    assert len(set(blue)) == 1  # lo sfondo continua uguale da una vista all'altra
+    assert blue[0] != "#000000"
+
+
 @pytest.mark.parametrize(("choice", "duration"), [("full", 6000), ("short", 2500), ("off", None)])
 def test_length_of_the_intro(library, fetcher, settings, choice, duration):
     settings.setValue("intro", choice)

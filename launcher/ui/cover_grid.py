@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QWidget
 
 from launcher.models import Game
 from launcher.ui.covers import cover_pixmap
-from launcher.ui.theme import accent
+from launcher.ui.theme import accent, white
 
 TILE = QSize(150, 225)  # la copertina
 NAME_HEIGHT = 30
@@ -156,14 +156,14 @@ class CoverGrid(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self._cells:
-            painter.setPen(QColor("#9a9a9a"))
+            painter.setPen(white(154))
             painter.setFont(_font(15))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._empty_message)
             return
 
         painter.setFont(_font(13, bold=True))
         for heading in self._headings:
-            painter.setPen(QColor(accent().color if heading is self._hovered else "#9a9a9a"))
+            painter.setPen(QColor(accent().color) if heading is self._hovered else white(154))
             painter.drawText(heading.rect, Qt.AlignmentFlag.AlignVCenter, heading.text)
 
         painter.setFont(_font(13))
@@ -175,10 +175,10 @@ class CoverGrid(QWidget):
     def _paint_cell(self, painter: QPainter, cell: Cell, current: bool) -> None:
         painter.drawPixmap(cell.rect.topLeft(), self._pixmap(cell.game))
         if current:
-            color = QColor(accent().color) if self.hasFocus() else QColor("#5a5a5a")
+            color = QColor(accent().color) if self.hasFocus() else white(90)
             painter.setPen(QPen(color, 2))
             painter.drawRect(cell.rect.adjusted(-3, -3, 3, 3))
-        painter.setPen(QColor("white") if current else QColor("#c8c8c8"))
+        painter.setPen(QColor("white") if current else white(200))
         area = QRect(cell.rect.x(), cell.rect.bottom() + 6, TILE.width(), NAME_HEIGHT - 6)
         name = painter.fontMetrics().elidedText(
             cell.game.name, Qt.TextElideMode.ElideRight, area.width()

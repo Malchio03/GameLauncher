@@ -33,6 +33,7 @@ from launcher.stores import (
     steam_app_id,
     store_name,
 )
+from launcher.ui.backdrop import Backdrop
 from launcher.ui.carousel import Carousel
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.details_view import DetailsView
@@ -46,7 +47,7 @@ from launcher.ui.library_view import ALL, LibraryView
 from launcher.ui.play_tracker import PlayTracker
 from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.stars import lasting_stars
-from launcher.ui.theme import set_accent, style_sheet
+from launcher.ui.theme import set_accent, set_theme, style_sheet
 
 INTRO_MS = {"full": DURATION_MS, "short": 2500}  # "off" non c'è: niente animazione
 STOP_WAIT_MS = 10_000  # quanto si aspetta che un gioco si chiuda da solo
@@ -164,7 +165,7 @@ class MainWindow(QMainWindow):
         top_bar.addWidget(self.add_button)
         top_bar.addWidget(self.settings_button)
 
-        content = QWidget()
+        content = Backdrop()
         content.setObjectName("content")
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 18, 0, 14)  # il carosello arriva ai bordi
@@ -391,11 +392,14 @@ class MainWindow(QMainWindow):
             )
 
     def _apply_look(self) -> None:
-        """Colore e stelle, subito e senza riavviare."""
+        """Tema, colore e stelle, subito e senza riavviare."""
+        set_theme(self._preferences.theme)
         set_accent(self._preferences.accent)
         self.centralWidget().setStyleSheet(style_sheet())
         # Alcune stelle dell'intro restano a fluttuare dietro le copertine.
         self.carousel.set_stars(lasting_stars(self.intro.stars(), self._preferences.stars))
+        self.carousel.redraw()
+        self.centralWidget().update()
 
     def _refresh(self) -> None:
         """Aggiorna le due viste con i giochi che corrispondono alla ricerca."""

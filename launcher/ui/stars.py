@@ -7,6 +7,7 @@ from PySide6.QtCore import QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 
 from launcher.ui.intro import Star
+from launcher.ui.theme import theme
 
 ONE_STAR_EVERY = {"many": 5, "few": 20}  # quante restano: 5 = una su cinque
 BRIGHTNESS = 0.55  # 1 = luminose come nell'intro
@@ -55,7 +56,8 @@ def paint_stars(
 
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     for (half_pixels, level), places in groups.items():
-        color = QColor(255, 255, 255, min(255, level * 16))
+        color = QColor(theme().star)
+        color.setAlpha(min(255, level * 16))
         painter.setPen(
             QPen(color, half_pixels / 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         )

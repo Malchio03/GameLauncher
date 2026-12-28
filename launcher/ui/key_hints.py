@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, Q
 from PySide6.QtWidgets import QWidget
 
 from launcher.i18n import tr
+from launcher.ui.theme import white
 
 KEY_HEIGHT = 24
 KEY_GAP = 4  # tra due tasti dello stesso comando
@@ -16,9 +17,9 @@ HINT_GAP = 24  # tra un comando e l'altro
 MARGIN = 24
 
 KEY_COLOR = QColor("white")
-KEY_BACKGROUND = QColor("#262626")
-KEY_BORDER = QColor("#5a5a5a")
-ACTION_COLOR = QColor("#9a9a9a")
+KEY_BACKGROUND = white(38)
+KEY_BORDER = white(61)
+ACTION_COLOR = white(154)
 
 
 class Key(Enum):
@@ -149,7 +150,7 @@ def _paint_mouse(painter: QPainter) -> None:
     right_button.addRect(QRectF(0, -10.5, 7.5, 9))
     painter.fillPath(body, KEY_BACKGROUND)
     painter.fillPath(body.intersected(right_button), KEY_COLOR)
-    painter.setPen(QPen(QColor("#b0b0b0"), 1.3))
+    painter.setPen(QPen(QColor("#b0b0b0"), 1.3))  # pieno: passa anche sul bianco
     painter.drawPath(body)
     painter.drawLine(QPointF(-7.5, -1.5), QPointF(7.5, -1.5))
     painter.drawLine(QPointF(0, -10.5), QPointF(0, -1.5))

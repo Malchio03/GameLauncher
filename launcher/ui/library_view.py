@@ -3,7 +3,6 @@
 from collections.abc import Collection
 
 from PySide6.QtCore import QPoint, QRect, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 from launcher.i18n import tr
 from launcher.models import Game
 from launcher.ui.cover_grid import CoverGrid, Section
+from launcher.ui.theme import white
 
 # Le voci della barra laterale. Le categorie hanno davanti CATEGORY, così una
 # categoria chiamata "favorites" non si confonde con i preferiti.
@@ -134,13 +134,13 @@ class LibraryView(QWidget):
     def _add_heading(self, text: str) -> None:
         item = QTreeWidgetItem(self.sidebar, [text.upper()])
         item.setFlags(Qt.ItemFlag.NoItemFlags)  # non si può scegliere
-        item.setForeground(0, QColor("#6f6f6f"))
+        item.setForeground(0, white(111))
 
     def _add_entry(self, text: str, key: str) -> None:
         item = QTreeWidgetItem(self.sidebar, [text, str(len(self.games_in(key)))])
         item.setData(0, KEY_ROLE, key)
         item.setToolTip(0, text)
-        item.setForeground(1, QColor("#8c8c8c"))
+        item.setForeground(1, white(140))
         item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
     def _categories(self) -> dict[str, str]:

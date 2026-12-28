@@ -93,6 +93,13 @@ _ENGLISH = {
     # impostazioni
     "Lingua": "Language",
     "Come il sistema": "Same as system",
+    "Tema": "Theme",
+    "Nero stellato": "Starry black",
+    "Blu notte": "Midnight blue",
+    "Grafite": "Graphite",
+    "Petrolio": "Teal",
+    "Ametista": "Amethyst",
+    "Tramonto": "Sunset",
     "Colore": "Color",
     "Bianco": "White",
     "Blu": "Blue",

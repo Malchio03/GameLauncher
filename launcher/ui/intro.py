@@ -14,6 +14,8 @@ from PySide6.QtCore import QEasingCurve, QPointF, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from launcher.ui.theme import theme
+
 DURATION_MS = 6000
 SKIP_MS = 700
 ROWS = 32  # stelle in profondità
@@ -105,7 +107,9 @@ class Intro(QWidget):
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor(0, 0, 0, round(255 * visible)))
+        painter.setOpacity(visible)
+        painter.fillRect(self.rect(), theme().background(self.rect()))
+        painter.setOpacity(1)
         self._paint_stars(painter, _ramp(progress, 0.0, 0.14) * visible)
         title = _ramp(progress, 0.08, 0.22) * (1 - _ramp(progress, 0.6, 0.8))
         self._paint_title(painter, title)
@@ -121,7 +125,8 @@ class Intro(QWidget):
                 groups[round(size * 2), level].append(QPointF(x, y))
 
         for (half_pixels, level), points in groups.items():
-            color = QColor(255, 255, 255, min(255, level * 16))
+            color = QColor(theme().star)
+            color.setAlpha(min(255, level * 16))
             painter.setPen(
                 QPen(color, half_pixels / 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
             )

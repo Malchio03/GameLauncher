@@ -8,7 +8,7 @@ def settings_file(tmp_path):
 
 
 def test_choices_are_read_back(tmp_path):
-    chosen = Preferences(language="it", accent="red", stars="none", intro="short")
+    chosen = Preferences(language="it", theme="teal", accent="red", stars="none", intro="short")
     assert load_preferences(settings_file(tmp_path)) == Preferences()
     assert save_preferences(settings_file(tmp_path), chosen)
     assert load_preferences(settings_file(tmp_path)) == chosen

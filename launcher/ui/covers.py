@@ -30,7 +30,7 @@ def cover_with_reflection(game: Game) -> QPixmap:
     floor = height + REFLECTION_GAP # floor rappresenta la coordinata verticale in cui inizierà il riflesso
 
     result = QPixmap(width, floor + REFLECTION_HEIGHT)
-    result.fill(Qt.GlobalColor.black)
+    result.fill(Qt.GlobalColor.transparent)  # dietro si vede lo sfondo del tema
 
     painter = QPainter(result)  # QPainter è uno strumento di Qt che permette di disegnare su un'immagine
     painter.drawPixmap(0, 0, cover)
@@ -38,10 +38,12 @@ def cover_with_reflection(game: Game) -> QPixmap:
 
     fade = QLinearGradient(0, floor, 0, floor + REFLECTION_HEIGHT) # crea una sfumatura lineare verticale
 
-    fade.setColorAt(0, QColor(0, 0, 0, 165))
-    fade.setColorAt(1, QColor(0, 0, 0, 255))
+    fade.setColorAt(0, QColor(0, 0, 0, 90))
+    fade.setColorAt(1, QColor(0, 0, 0, 0))
 
-    painter.fillRect(0, floor, width, REFLECTION_HEIGHT, fade) # disegna il gradiente sopra il riflesso
+    # DestinationIn tiene il riflesso ma gli dà la trasparenza del gradiente
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+    painter.fillRect(0, floor, width, REFLECTION_HEIGHT, fade)
     painter.end()
     return result
 

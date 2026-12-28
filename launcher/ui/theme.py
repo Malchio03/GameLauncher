@@ -1,8 +1,14 @@
-"""Il colore d'accento e lo stile che ne dipende."""
+"""L'aspetto dell'app: lo sfondo, il colore d'accento e lo stile che ne dipende.
+
+I grigi sono bianco trasparente: sul nero sono grigi normali, su uno sfondo
+colorato ne prendono la tinta. Così un tema è solo uno sfondo e una stella.
+Dove si sovrappongono si sommano: un bordo sopra a un pulsante è più tenue.
+"""
 
 from dataclasses import dataclass
 
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QBrush, QColor, QLinearGradient
 
 
 @dataclass(frozen=True)
@@ -27,6 +33,30 @@ ACCENTS = {
     "red": Accent("#ff6b6b", focus="#ff6b6b", focus_on_color="#ffffff"),
 }
 
+
+@dataclass(frozen=True)
+class Theme:
+    colors: tuple[str, ...]  # sfumatura, dall'angolo in alto a sinistra al basso a destra
+    star: str = "#ffffff"
+
+    def background(self, area: QRect) -> QBrush:
+        """Lo sfondo che riempie area, per esempio tutta la finestra."""
+        gradient = QLinearGradient(area.topLeft(), area.bottomRight())
+        for number, color in enumerate(self.colors):
+            gradient.setColorAt(number / max(1, len(self.colors) - 1), QColor(color))
+        return QBrush(gradient)
+
+
+THEMES = {
+    "night": Theme(("#000000",)),
+    "blue": Theme(("#153a7c", "#0b2150", "#050c20"), star="#d6e6ff"),
+    "graphite": Theme(("#33363d", "#1f2126", "#121316")),
+    "teal": Theme(("#0f4650", "#0a2a33", "#051318"), star="#d2f5f0"),
+    "purple": Theme(("#3d2470", "#231544", "#0e081d"), star="#e8dcff"),
+    "sunset": Theme(("#6a2b3c", "#3a1a2e", "#140a16"), star="#ffe3cf"),
+}
+
+_theme = THEMES["night"]
 _current = ACCENTS["white"]
 
 
@@ -39,16 +69,29 @@ def set_accent(name: str) -> None:
     _current = ACCENTS[name]
 
 
+def theme() -> Theme:
+    return _theme
+
+
+def set_theme(name: str) -> None:
+    global _theme
+    _theme = THEMES[name]
+
+
+def white(level: int) -> QColor:
+    """Bianco trasparente: 0 non si vede, 255 è pieno."""
+    return QColor(255, 255, 255, level)
+
+
 _STYLE = """
-#content { background: black; }
-#content QLabel { color: #9a9a9a; font-size: 13px; }
+#content QLabel { color: rgba(255, 255, 255, 154); font-size: 13px; }
 #content QLabel#heading { color: white; font-size: 22px; }
 #content QLineEdit, #content QPushButton {
-    background: #1c1c1c; color: white; border: 1px solid #3a3a3a;
+    background: rgba(255, 255, 255, 28); color: white; border: 1px solid rgba(255, 255, 255, 34);
     border-radius: 14px; padding: 6px 14px; font-size: 13px;
 }
 #content QLineEdit:focus, #content QPushButton:focus { border-color: FOCUS; }
-#content QPushButton:hover { background: #2c2c2c; }
+#content QPushButton:hover { background: rgba(255, 255, 255, 44); }
 #content QPushButton#back { font-size: 18px; padding: 2px 14px 5px; }
 #content QPushButton#home { padding: 6px 13px; }
 #content QPushButton#play { background: ACCENT; color: black; border-color: ACCENT; }
@@ -58,12 +101,12 @@ _STYLE = """
 #content QLabel#gameTags { font-size: 14px; }
 #content QLabel#gameHours { color: white; font-size: 18px; }
 #content QLabel#gameValue { color: white; }
-#sidebar { background: #0c0c0c; color: #c8c8c8; border: none; padding: 4px 10px; font-size: 14px; }
+#sidebar { background: rgba(255, 255, 255, 12); color: rgba(255, 255, 255, 200); border: none; padding: 4px 10px; font-size: 14px; }
 #sidebar::item { padding: 7px 6px; border: none; }
-#sidebar::item:selected { background: #262626; color: white; }
-#gridArea, #gridArea > QWidget > QWidget { background: black; }
-#gridArea QScrollBar:vertical, #sidebar QScrollBar:vertical { background: black; width: 10px; }
-#gridArea QScrollBar::handle:vertical, #sidebar QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; min-height: 30px; }
+#sidebar::item:selected { background: rgba(255, 255, 255, 27); color: white; }
+#gridArea, #gridArea > QWidget > QWidget { background: transparent; }
+#gridArea QScrollBar:vertical, #sidebar QScrollBar:vertical { background: transparent; width: 10px; }
+#gridArea QScrollBar::handle:vertical, #sidebar QScrollBar::handle:vertical { background: rgba(255, 255, 255, 58); border-radius: 5px; min-height: 30px; }
 #gridArea QScrollBar::add-line, #gridArea QScrollBar::sub-line,
 #sidebar QScrollBar::add-line, #sidebar QScrollBar::sub-line { height: 0; }
 #gridArea QScrollBar::add-page, #gridArea QScrollBar::sub-page,

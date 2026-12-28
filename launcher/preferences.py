@@ -9,6 +9,7 @@ from launcher.i18n import AUTOMATIC, LANGUAGES
 # I valori ammessi per ogni scelta: il primo è quello iniziale.
 CHOICES = {
     "language": (AUTOMATIC, *LANGUAGES),
+    "theme": ("night", "blue", "graphite", "teal", "purple", "sunset"),
     "accent": ("white", "blue", "green", "purple", "orange", "red"),
     "stars": ("many", "few", "none"),
     "intro": ("full", "short", "off"),
@@ -18,6 +19,7 @@ CHOICES = {
 @dataclass(frozen=True)
 class Preferences:
     language: str = CHOICES["language"][0]
+    theme: str = CHOICES["theme"][0]
     accent: str = CHOICES["accent"][0]
     stars: str = CHOICES["stars"][0]
     intro: str = CHOICES["intro"][0]

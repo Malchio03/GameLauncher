@@ -13,7 +13,16 @@ from PySide6.QtCore import (
     QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap, QTransform
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPixmap,
+    QPolygonF,
+    QTransform,
+)
 from PySide6.QtWidgets import QWidget
 
 from launcher.i18n import tr
@@ -21,6 +30,7 @@ from launcher.models import Game
 from launcher.ui.covers import COVER_SIZE, cover_with_reflection
 from launcher.ui.intro import Star
 from launcher.ui.stars import paint_stars
+from launcher.ui.theme import theme, white
 
 SIDE_ANGLE = 48  # gradi di rotazione delle copertine laterali
 SIDE_SCALE = 0.78
@@ -86,12 +96,12 @@ class Carousel(QWidget):
 
     def set_to_update(self, game_ids: set[str]) -> None:
         self._to_update = game_ids
-        self._redraw_scene()
+        self.redraw()
 
     def set_notes(self, notes: dict[str, str]) -> None:
         """Messaggi da mostrare sotto il titolo, per id del gioco."""
         self._notes = dict(notes)
-        self._redraw_scene()
+        self.redraw()
 
     def select(self, index: int) -> None:
         index = max(0, min(index, len(self._games) - 1))
@@ -114,7 +124,7 @@ class Carousel(QWidget):
 
     def _set_position(self, position: float) -> None:
         self._position = position
-        self._redraw_scene()
+        self.redraw()
 
     def _announce(self) -> None:
         game = self.current_game()
@@ -197,16 +207,23 @@ class Carousel(QWidget):
             painter, self._stars, self._stars_seconds, self.size(), self._covers_outline
         )
 
-    def _redraw_scene(self) -> None:
+    def redraw(self) -> None:
         self._scene = None
         self.update()
+
+    def _background(self) -> QBrush:
+        """La parte dello sfondo della finestra che sta dietro al carosello."""
+        window = self.window()
+        corner = self.mapTo(window, QPoint(0, 0))
+        return theme().background(QRect(-corner, window.size()))
 
     def _paint_scene(self, painter: QPainter) -> None:
         self._covers_outline = QPainterPath()
         self._covers_outline.setFillRule(Qt.FillRule.WindingFill)
-        painter.fillRect(self.rect(), Qt.GlobalColor.black)
+        background = self._background()
+        painter.fillRect(self.rect(), background)
         if not self._games:
-            painter.setPen(QColor("#9a9a9a"))
+            painter.setPen(white(154))
             painter.setFont(_font(20))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._empty_message)
             return
@@ -221,19 +238,25 @@ class Carousel(QWidget):
             transform = self._transform(index)
             self._covers_outline.addPolygon(transform.mapToPolygon(_cover_rect()))
             area = _image_rect(self._pixmap(game))
+            # Il riflesso è trasparente: si nasconde ciò che c'è dietro, altrimenti
+            # i riflessi delle copertine vicine si mescolerebbero.
+            outline = transform.map(QPolygonF(QRectF(area)))
+            painter.resetTransform()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(background)
+            painter.drawPolygon(outline)
+            # Più è lontana dal centro, più sfuma nello sfondo.
+            painter.setOpacity(1 - min(abs(offset) * 0.16, 0.7))
             if abs(offset) >= 1:
                 side = math.copysign(1.0, offset)
                 corner = self._turned_bounds(game, side).topLeft()
                 place = QPoint(round(transform.dx()), round(transform.dy()))
-                painter.resetTransform()
                 painter.drawPixmap(corner + place, self._turned_pixmap(game, side))
-                painter.setTransform(transform)
             else:
                 painter.setTransform(transform)
                 painter.drawPixmap(area.topLeft(), self._pixmap(game))
-            shade = min(abs(offset) * 0.16, 0.7)
-            painter.fillRect(area, QColor(0, 0, 0, round(shade * 255)))
-        painter.resetTransform()
+                painter.resetTransform()
+            painter.setOpacity(1)
         self._forget_far_covers(visible)
         self._paint_caption(painter)
 
@@ -250,7 +273,7 @@ class Carousel(QWidget):
         )
         painter.drawText(title_area, center, title)
 
-        painter.setPen(QColor("#9a9a9a"))
+        painter.setPen(white(154))
         painter.setFont(_font(14))
         parts = [f"{self._index + 1} / {len(self._games)}"]
         if game.id in self._to_update:
