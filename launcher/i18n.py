@@ -53,6 +53,7 @@ _ENGLISH = {
     "Da aggiornare": "Needs update",
     "Aggiornamento": "Update",
     "Apri i download di Steam": "Open Steam downloads",
+    "Apri i download di Steam: giochi da aggiornare {count}": "Open Steam downloads: games to update {count}",
     "Impossibile aprire Steam": "Could not open Steam",
     "Segna come da finire": "Mark as to finish",
     "Togli da «Da finire»": "Remove from “To finish”",
@@ -115,6 +116,9 @@ _ENGLISH = {
     "Completa": "Full",
     "Breve": "Short",
     "Spenta": "Off",
+    "Suoni": "Sounds",
+    "Accesi": "On",
+    "Spenti": "Off",
     "Impossibile salvare le impostazioni in {path}": "Could not save the settings to {path}",
     # copertine
     "Ricerca della copertina…": "Looking for the cover…",

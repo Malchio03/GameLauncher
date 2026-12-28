@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -39,15 +39,16 @@ from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.details_view import DetailsView
 from launcher.ui.game_dialog import GameDialog
 from launcher.ui.genre_fetcher import GenreFetcher
-from launcher.ui.icons import home_icon
+from launcher.ui.icons import details_icon, download_icon, home_icon
 from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import DURATION_MS, Intro
 from launcher.ui.key_hints import Hint, Key, KeyHints
 from launcher.ui.library_view import ALL, LibraryView
 from launcher.ui.play_tracker import PlayTracker
 from launcher.ui.settings_dialog import SettingsDialog
+from launcher.ui.sounds import BACK, LAUNCH, MOVE, OPEN
 from launcher.ui.stars import lasting_stars
-from launcher.ui.theme import set_accent, set_theme, style_sheet
+from launcher.ui.theme import accent, set_accent, set_theme, style_sheet
 
 INTRO_MS = {"full": DURATION_MS, "short": 2500}  # "off" non c'è: niente animazione
 STOP_WAIT_MS = 10_000  # quanto si aspetta che un gioco si chiuda da solo
@@ -65,10 +66,12 @@ class MainWindow(QMainWindow):
         genre_fetcher: GenreFetcher | None = None,  # senza, i generi non si cercano
         tracker: PlayTracker | None = None,  # senza, le ore non si misurano
         find_updates: Callable[[], set[int]] = set,  # id di Steam da aggiornare
+        play_sound: Callable[[str], None] | None = None,  # senza, non ci sono suoni
     ) -> None:
         super().__init__()
         self._library_path = library_path
         self._launch = launch
+        self._sound = play_sound
         self._find_installed = find_installed
         self._read_playtime = read_playtime
         self._fetcher = cover_fetcher
@@ -91,7 +94,7 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("Game Launcher")
         self.resize(1120, 680)
-        self.setMinimumWidth(720)  # i comandi in basso devono starci tutti
+        self.setMinimumWidth(800)  # le icone e i comandi in basso devono starci tutti
 
         # I testi vengono scritti da _retranslate(), anche quando cambia la lingua.
         self.heading = QLabel()
@@ -126,11 +129,13 @@ class MainWindow(QMainWindow):
         self.carousel = Carousel()
         self.carousel.launch_requested.connect(self._play)
         self.carousel.menu_requested.connect(self._show_menu)
+        self.carousel.moved.connect(lambda: self._play_sound(MOVE))
 
         self.library = LibraryView()
         self.library.launch_requested.connect(self._play)
         self.library.menu_requested.connect(self._show_menu)
         self.library.section_requested.connect(self._open_section)
+        self.library.grid.moved.connect(lambda: self._play_sound(MOVE))
 
         self.details = DetailsView()
         self.details.launch_requested.connect(self._play)
@@ -151,7 +156,19 @@ class MainWindow(QMainWindow):
             lambda: self.views.currentWidget().setFocus()
         )
 
+        # Le azioni più usate, a portata di clic in ogni vista.
+        self.details_button = _icon_button(details_icon())
+        self.details_button.clicked.connect(self._open_shown_game)
+        self.downloads_button = _icon_button(download_icon())
+        self.downloads_button.clicked.connect(self._open_downloads)
+
         self.hints = KeyHints()
+
+        bottom_bar = QHBoxLayout()
+        bottom_bar.setContentsMargins(24, 0, 0, 0)  # a destra il margine è nei comandi
+        bottom_bar.addWidget(self.details_button)
+        bottom_bar.addWidget(self.downloads_button)
+        bottom_bar.addWidget(self.hints, stretch=1)
 
         top_bar = QHBoxLayout()
         top_bar.setContentsMargins(24, 0, 24, 0)
@@ -171,7 +188,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 18, 0, 14)  # il carosello arriva ai bordi
         layout.addLayout(top_bar)
         layout.addWidget(self.views, stretch=1)
-        layout.addWidget(self.hints)
+        layout.addLayout(bottom_bar)
         self.setCentralWidget(content)
 
         QShortcut(QKeySequence.StandardKey.Find, self, self.search_edit.setFocus)
@@ -229,6 +246,8 @@ class MainWindow(QMainWindow):
         self.settings_button.setText(tr("Impostazioni"))
         self.library_button.setText(tr("Categorie"))
         self.home_button.setToolTip(tr("Torna a tutti i giochi"))
+        self.details_button.setToolTip(tr("Scheda del gioco"))
+        self.details_button.setAccessibleName(tr("Scheda del gioco"))
         if self._in_details():
             self._load_playtime(self.details.game())  # anche il messaggio va tradotto
         self._refresh()
@@ -261,6 +280,10 @@ class MainWindow(QMainWindow):
 
     def _in_details(self) -> bool:
         return self.views.currentWidget() is self.details
+
+    def _open_shown_game(self) -> None:
+        if game := self._shown_game():
+            self._open_details(game)
 
     def _open_details(self, game: Game) -> None:
         if not self._in_details():
@@ -311,10 +334,25 @@ class MainWindow(QMainWindow):
         return self.carousel.current_game()
 
     def _show_view(self, view: QWidget, section: str | None) -> None:
+        before = self._depth()
         self._section = section
         self.views.setCurrentWidget(view)
         self._refresh()
         view.setFocus()
+        if self._depth() != before:
+            self._play_sound(OPEN if self._depth() > before else BACK)
+
+    def _depth(self) -> int:
+        """Quanto si è lontani dal carosello iniziale: dice se si entra o si esce."""
+        if self._in_details():
+            return 3
+        if self._section:
+            return 2
+        return 1 if self.views.currentWidget() is self.library else 0
+
+    def _play_sound(self, name: str) -> None:
+        if self._sound and self._preferences.sounds == "on":
+            self._sound(name)
 
     def _update_navigation(self) -> None:
         """Titolo, pulsanti e suggerimenti adatti a ciò che si sta guardando."""
@@ -324,6 +362,8 @@ class MainWindow(QMainWindow):
         self.home_button.setVisible(in_details or self._section is not None)
         self.back_button.setVisible(not at_home)
         self.library_button.setVisible(at_home)
+        self.details_button.setVisible(not in_details)
+        self._update_downloads_button()
         for widget in (self.search_edit, self.import_button, self.add_button):
             widget.setVisible(not in_details)
         if in_details:
@@ -362,8 +402,7 @@ class MainWindow(QMainWindow):
         if event.key() == Qt.Key.Key_Escape:
             self._go_back()
         elif event.key() == Qt.Key.Key_I and not self._in_details():
-            if game := self._shown_game():
-                self._open_details(game)
+            self._open_shown_game()
         else:
             super().keyPressEvent(event)
 
@@ -399,6 +438,7 @@ class MainWindow(QMainWindow):
         # Alcune stelle dell'intro restano a fluttuare dietro le copertine.
         self.carousel.set_stars(lasting_stars(self.intro.stars(), self._preferences.stars))
         self.carousel.redraw()
+        self._update_downloads_button()  # il punto ha il colore scelto
         self.centralWidget().update()
 
     def _refresh(self) -> None:
@@ -465,6 +505,7 @@ class MainWindow(QMainWindow):
         except LaunchError as error:
             QMessageBox.warning(self, tr("Impossibile avviare {name}", name=game.name), str(error))
             return
+        self._play_sound(LAUNCH)
         if session:
             self._tracker.start(session)
 
@@ -604,6 +645,19 @@ class MainWindow(QMainWindow):
             return set()
         return {game.id for game in self._games if steam_app_id(game.executable) in self._updates}
 
+    def _update_downloads_button(self) -> None:
+        """Serve solo a chi ha giochi Steam; un punto avvisa se ce n'è da aggiornare."""
+        count = len(self._to_update())
+        text = tr("Apri i download di Steam")
+        if count:
+            text = tr("Apri i download di Steam: giochi da aggiornare {count}", count=count)
+        self.downloads_button.setIcon(download_icon(accent().focus if count else None))
+        self.downloads_button.setToolTip(text)
+        self.downloads_button.setAccessibleName(text)
+        self.downloads_button.setVisible(
+            any(store_name(game.executable) == "Steam" for game in self._games)
+        )
+
     def _open_downloads(self) -> None:
         try:
             self._launch(STEAM_DOWNLOADS)
@@ -689,3 +743,13 @@ class MainWindow(QMainWindow):
         self._games = games
         self._refresh()
         return True
+
+
+def _icon_button(icon: QIcon) -> QPushButton:
+    button = QPushButton(icon, "")
+    button.setObjectName("icon")
+    button.setIconSize(QSize(18, 18))
+    button.setFixedSize(34, 34)
+    # Il clic non deve togliere le frecce al carosello: qui si arriva solo con Tab.
+    button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+    return button

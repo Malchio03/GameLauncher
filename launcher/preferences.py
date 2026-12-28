@@ -13,6 +13,7 @@ CHOICES = {
     "accent": ("white", "blue", "green", "purple", "orange", "red"),
     "stars": ("many", "few", "none"),
     "intro": ("full", "short", "off"),
+    "sounds": ("on", "off"),
 }
 
 
@@ -23,6 +24,7 @@ class Preferences:
     accent: str = CHOICES["accent"][0]
     stars: str = CHOICES["stars"][0]
     intro: str = CHOICES["intro"][0]
+    sounds: str = CHOICES["sounds"][0]
 
 
 def load_preferences(settings: QSettings) -> Preferences:

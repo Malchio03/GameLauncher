@@ -30,6 +30,7 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 - Animazione iniziale con un pianeta di stelle
 - Interfaccia in italiano e in inglese: segue la lingua del sistema, oppure la scegli in **Impostazioni**
 - **Sei temi**, più colore dei pulsanti, quantità di stelle e durata dell'animazione iniziale, in **Impostazioni**
+- Suoni brevi quando scorri, apri una vista o avvii un gioco: si spengono in **Impostazioni**
 - Nessun account: la libreria resta sul tuo computer
 
 | Categorie | Scheda del gioco |
@@ -88,7 +89,8 @@ python3 -m venv .venv
 |---|---|
 | ← → o rotella | Scorri i giochi |
 | Invio o doppio clic | Avvia |
-| I | Apri la scheda del gioco |
+| I, o l'icona «i» in basso | Apri la scheda del gioco |
+| Icona con la freccia in basso | Apri i download di Steam: un punto avvisa se ci sono giochi da aggiornare |
 | Tasto destro | Avvia, scheda, preferiti, da finire, modifica, rimuovi |
 | Clic sul titolo di una categoria | Scorri solo i suoi giochi |
 | Esc | Torna indietro |
@@ -122,8 +124,8 @@ Installa `requirements-dev.txt` al posto di `requirements.txt`, poi esegui i tes
 | `playtime.py`, `tracking.py` | ore di gioco |
 | `preferences.py` | scelte fatte nelle Impostazioni |
 | `i18n.py` | traduzioni dell'interfaccia |
-| `tools/make_icon.py` | disegno dell'icona |
-| `ui/` | finestra, carosello, categorie, temi, animazioni |
+| `tools/` | creazione dell'icona e dei suoni |
+| `ui/` | finestra, carosello, categorie, temi, animazioni, suoni |
 
 Ho creato questo progetto per imparare, con l'aiuto di Claude Opus 5.6.
 
@@ -150,6 +152,7 @@ My desktop was full of `.exe` files, and my games were split between Steam and E
 - Search, edit and remove games (the game's own files are never touched)
 - Opening animation with a planet made of stars
 - **Six themes**, plus button color, number of stars and length of the opening animation, in **Settings**
+- Short sounds when you browse, open a view or launch a game: turn them off in **Settings**
 - No account: your library stays on your computer
 
 The interface is available in English and Italian.
@@ -210,7 +213,8 @@ python3 -m venv .venv
 |---|---|
 | ← → or mouse wheel | Browse games |
 | Enter or double click | Launch |
-| I | Open the game details |
+| I, or the “i” icon at the bottom | Open the game details |
+| Arrow icon at the bottom | Open Steam downloads: a dot tells you when games need an update |
 | Right click | Launch, details, favorites, to finish, edit, remove |
 | Click a category's title | Browse only its games |
 | Esc | Go back |
@@ -244,8 +248,8 @@ Install `requirements-dev.txt` instead of `requirements.txt`, then run the tests
 | `playtime.py`, `tracking.py` | time played |
 | `preferences.py` | choices made in Settings |
 | `i18n.py` | interface translations |
-| `tools/make_icon.py` | drawing the icon |
-| `ui/` | window, carousel, categories, themes, animations |
+| `tools/` | creating the icon and the sounds |
+| `ui/` | window, carousel, categories, themes, animations, sounds |
 
 I made this project to learn, with the help of Claude Opus 5.6.
 

@@ -18,6 +18,7 @@ from launcher.ui.genre_fetcher import GenreFetcher
 from launcher.ui.icons import APP_ICON
 from launcher.ui.main_window import MainWindow
 from launcher.ui.play_tracker import PlayTracker
+from launcher.ui.sounds import Sounds
 
 
 def main() -> int:
@@ -39,6 +40,7 @@ def main() -> int:
             genre_fetcher=GenreFetcher(),
             tracker=PlayTracker(PlaytimeStore(data_dir / "playtime.json")),
             find_updates=steam_updates,
+            play_sound=Sounds().play,
         )
     except LibraryError as error:
         # Meglio fermarsi che aprire una libreria vuota e sovrascrivere il file.

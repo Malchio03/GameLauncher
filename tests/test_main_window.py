@@ -12,7 +12,7 @@ from launcher.platforms import LaunchError
 from launcher.playtime import Playtime, PlaytimeError, PlaytimeStore
 from launcher.preferences import Preferences
 from launcher.storage import LibraryError, load_games, save_games
-from launcher.stores import Installed
+from launcher.stores import STEAM_DOWNLOADS, Installed
 from launcher.ui import main_window
 from launcher.ui.key_hints import MARGIN, Key
 from launcher.ui.main_window import MainWindow
@@ -856,3 +856,93 @@ def test_genres_of_a_game_that_changed_are_ignored(library, fetcher, settings, m
 
     genres.found.emit(genres.requested[-1], ("Sparatutto",))
     assert load_games(library)[0].categories == ("Sparatutto",)
+
+
+def test_sounds_follow_what_happens(library, fetcher, settings, sorted_library):
+    played = []
+    window = MainWindow(
+        library, fetcher, settings, launch=lambda _: None, play_sound=played.append
+    )
+    assert played == []  # aprire il programma non è un gesto dell'utente
+
+    window.carousel.select(1)
+    window.carousel.select(1)  # già scelto
+    window._open_shown_game()
+    window._go_back()
+    window._go_back()  # già all'inizio
+    window._play(DOOM)
+    assert played == ["move", "open", "back", "launch"]
+
+    window._show_library()
+    window._open_section("category:horror")
+    window._show_home()
+    assert [name for name in played[4:] if name != "move"] == ["open", "open", "back"]
+
+
+def test_sounds_can_be_turned_off(library, fetcher, settings, monkeypatch):
+    played = []
+    window = MainWindow(library, fetcher, settings, play_sound=played.append)
+    choose(monkeypatch, Preferences(sounds="off"))
+    window._open_settings()
+    window.carousel.select(1)
+    assert played == []
+
+
+def test_a_game_that_does_not_start_makes_no_sound(library, fetcher, settings, monkeypatch):
+    def fail(executable):
+        raise LaunchError("File non trovato")
+
+    played = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    MainWindow(library, fetcher, settings, launch=fail, play_sound=played.append)._play(DOOM)
+    assert played == []
+
+
+def test_details_icon_opens_the_chosen_game_in_both_views(
+    library, fetcher, settings, sorted_library
+):
+    window = MainWindow(library, fetcher, settings)
+    window.show()
+    for view, show in ((window.carousel, window._show_home), (window.library, window._show_library)):
+        show()
+        (window.carousel if view is window.carousel else window.library.grid).select(1)
+        chosen = window._shown_game()
+        QTest.mouseClick(window.details_button, Qt.MouseButton.LeftButton)
+        assert window.details.game() == chosen
+        assert not window.details_button.isVisible()
+        window._go_back()
+
+
+def test_details_icon_does_nothing_without_games(tmp_path, fetcher, settings):
+    window = MainWindow(tmp_path / "library.json", fetcher, settings)
+    window.details_button.click()
+    assert window.views.currentWidget() is window.carousel
+    assert window.downloads_button.isHidden()
+
+
+def test_downloads_icon_is_for_steam_and_counts_the_updates(library, fetcher, settings):
+    launched = []
+    portal = Game(name="Portal", executable="steam://rungameid/400", cover="/mie/portal.png")
+    window = MainWindow(library, fetcher, settings)
+    assert window.downloads_button.isHidden()
+
+    save_games(library, [DOOM, portal])
+    window = MainWindow(
+        library, fetcher, settings, launch=launched.append, find_updates=lambda: {400}
+    )
+    assert not window.downloads_button.isHidden()
+    assert window.downloads_button.toolTip().endswith("1")
+    window.downloads_button.click()
+    assert launched == [STEAM_DOWNLOADS]
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_icons_and_hints_fit_the_smallest_window(library, fetcher, settings, language):
+    set_language(language)
+    save_games(library, [DOOM, Game(name="Portal", executable="steam://rungameid/400", cover="/p.png")])
+    window = MainWindow(library, fetcher, settings)
+    window.resize(window.minimumWidth(), 560)
+    window.show()
+    window._show_library()
+    window.grab()  # calcola le posizioni
+    assert window.hints.width() >= window.hints.sizeHint().width() - MARGIN

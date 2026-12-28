@@ -41,6 +41,7 @@ STARS_INTERVAL_MS = 33  # circa 30 fotogrammi al secondo
 class Carousel(QWidget):
     launch_requested = Signal(object)  # gioco
     menu_requested = Signal(object, QPoint)  # gioco, posizione sullo schermo
+    moved = Signal()  # è stato scelto un altro gioco
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -113,6 +114,7 @@ class Carousel(QWidget):
         self._animation.setEndValue(float(index))
         self._animation.start()
         self._announce()
+        self.moved.emit()
 
     def select_game(self, game_id: str) -> None:
         self.select(self._index_of(game_id, default=self._index))

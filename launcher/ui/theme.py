@@ -94,6 +94,7 @@ _STYLE = """
 #content QPushButton:hover { background: rgba(255, 255, 255, 44); }
 #content QPushButton#back { font-size: 18px; padding: 2px 14px 5px; }
 #content QPushButton#home { padding: 6px 13px; }
+#content QPushButton#icon { padding: 0; border-radius: 17px; }
 #content QPushButton#play { background: ACCENT; color: black; border-color: ACCENT; }
 #content QPushButton#play:hover { background: HOVER; }
 #content QPushButton#play:focus { border-color: ON_ACCENT; }

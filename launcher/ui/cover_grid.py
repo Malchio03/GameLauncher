@@ -50,6 +50,7 @@ class CoverGrid(QWidget):
     menu_requested = Signal(object, QPoint)  # gioco, posizione sullo schermo
     section_requested = Signal(str)  # chiave della sezione
     current_moved = Signal(QRect)  # la copertina scelta, da rendere visibile
+    moved = Signal()  # è stato scelto un altro gioco
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -91,9 +92,12 @@ class CoverGrid(QWidget):
     def select(self, index: int) -> None:
         if not self._cells:
             return
+        before = self._index
         self._index = max(0, min(index, len(self._cells) - 1))
         self._announce()
         self.current_moved.emit(self._cells[self._index].rect)
+        if self._index != before:
+            self.moved.emit()
 
     def select_game(self, game_id: str) -> None:
         for index, cell in enumerate(self._cells):

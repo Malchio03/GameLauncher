@@ -64,6 +64,9 @@ class SettingsDialog(QDialog):
             {"full": tr("Completa"), "short": tr("Breve"), "off": tr("Spenta")},
             preferences.intro,
         )
+        self.sounds_box = _choice_box(
+            {"on": tr("Accesi"), "off": tr("Spenti")}, preferences.sounds
+        )
 
         buttons = QDialogButtonBox()
         buttons.addButton(tr("Salva"), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -78,6 +81,7 @@ class SettingsDialog(QDialog):
         layout.addRow(tr("Colore"), self.accent_box)
         layout.addRow(tr("Stelle"), self.stars_box)
         layout.addRow(tr("Animazione iniziale"), self.intro_box)
+        layout.addRow(tr("Suoni"), self.sounds_box)
         layout.addRow(buttons)
 
     def preferences(self) -> Preferences:
@@ -87,6 +91,7 @@ class SettingsDialog(QDialog):
             accent=self.accent_box.currentData(),
             stars=self.stars_box.currentData(),
             intro=self.intro_box.currentData(),
+            sounds=self.sounds_box.currentData(),
         )
 
 
