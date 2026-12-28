@@ -8,15 +8,16 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 
 from launcher.ui.intro import Star
 
-ONE_STAR_EVERY = 5  # quante restano: 5 = una su cinque
+ONE_STAR_EVERY = {"many": 5, "few": 20}  # quante restano: 5 = una su cinque
 BRIGHTNESS = 0.55  # 1 = luminose come nell'intro
 DRIFT = 14  # ampiezza del movimento, in pixel
 SPEED = 0.25
 
 
-def lasting_stars(stars: list[Star]) -> list[Star]:
+def lasting_stars(stars: list[Star], amount: str = "many") -> list[Star]:
     """Le stelle dell'intro che non svaniscono."""
-    return stars[::ONE_STAR_EVERY]
+    every = ONE_STAR_EVERY.get(amount)  # "none" non c'è: non ne resta nessuna
+    return stars[::every] if every else []
 
 
 def star_place(star: Star, number: int, seconds: float, size: QSize) -> QPointF:

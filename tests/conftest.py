@@ -7,6 +7,7 @@ import pytest
 from PySide6.QtWidgets import QApplication
 
 from launcher.i18n import set_language
+from launcher.ui.theme import set_accent
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -15,6 +16,7 @@ def app():
 
 
 @pytest.fixture(autouse=True)
-def italian():
-    """Ogni test parte in italiano, qualunque sia la lingua del computer."""
+def italian_and_white():
+    """Ogni test parte in italiano e con il colore iniziale."""
     set_language("it")
+    set_accent("white")

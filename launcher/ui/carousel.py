@@ -86,7 +86,7 @@ class Carousel(QWidget):
 
     def set_to_update(self, game_ids: set[str]) -> None:
         self._to_update = game_ids
-        self.update()
+        self._redraw_scene()
 
     def set_notes(self, notes: dict[str, str]) -> None:
         """Messaggi da mostrare sotto il titolo, per id del gioco."""
@@ -135,7 +135,7 @@ class Carousel(QWidget):
         # Mentre si gioca la finestra non è attiva: le stelle si fermano, per non
         # togliere risorse al gioco, e poi riprendono da dove erano. Lo stesso vale
         # quando si guarda la vista a categorie.
-        if self.isActiveWindow() and self.isVisible():
+        if self._stars and self.isActiveWindow() and self.isVisible():
             self._stars_seconds += STARS_INTERVAL_MS / 1000
             self.update()
 

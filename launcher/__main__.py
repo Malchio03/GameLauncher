@@ -7,8 +7,9 @@ from PySide6.QtCore import QSettings, QStandardPaths
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from launcher.i18n import AUTOMATIC, set_language, tr
+from launcher.i18n import set_language, tr
 from launcher.playtime import PlaytimeStore
+from launcher.preferences import load_preferences
 from launcher.storage import LibraryError
 from launcher.stores import steam_updates
 from launcher.ui.cover_fetcher import CoverFetcher
@@ -29,7 +30,7 @@ def main() -> int:
         QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
     )
     settings = QSettings(str(data_dir / "settings.ini"), QSettings.Format.IniFormat)
-    set_language(settings.value("language", AUTOMATIC))
+    set_language(load_preferences(settings).language)
     try:
         window = MainWindow(
             data_dir / "library.json",

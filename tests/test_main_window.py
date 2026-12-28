@@ -10,12 +10,14 @@ from launcher.i18n import set_language
 from launcher.models import Game
 from launcher.platforms import LaunchError
 from launcher.playtime import Playtime, PlaytimeError, PlaytimeStore
+from launcher.preferences import Preferences
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import Installed
 from launcher.ui import main_window
 from launcher.ui.key_hints import MARGIN, Key
 from launcher.ui.main_window import MainWindow
 from launcher.ui.play_tracker import PlayTracker
+from launcher.ui.theme import ACCENTS, accent
 
 DOOM = Game(name="Doom", executable="doom.exe", cover="/mie/doom.png")
 CELESTE = Game(name="Celeste", executable="celeste.exe", cover="/mie/celeste.png")
@@ -271,14 +273,14 @@ def test_language_changes_immediately_and_is_remembered(
     library, fetcher, settings, monkeypatch, tmp_path
 ):
     class FakeDialog:
-        def __init__(self, parent, language):
-            assert language == "auto"
+        def __init__(self, parent, preferences):
+            assert preferences == Preferences()
 
         def exec(self):
             return True
 
-        def language(self):
-            return "en"
+        def preferences(self):
+            return Preferences(language="en")
 
     monkeypatch.setattr(main_window, "SettingsDialog", FakeDialog)
     save_games(library, [DOOM, ZELDA])
@@ -294,6 +296,48 @@ def test_language_changes_immediately_and_is_remembered(
     assert window._notes == {ZELDA.id: "Looking for the cover…"}
     saved = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     assert saved.value("language") == "en"
+
+
+def choose(monkeypatch, preferences):
+    class FakeDialog:
+        def __init__(self, parent, current):
+            pass
+
+        def exec(self):
+            return True
+
+        def preferences(self):
+            return preferences
+
+    monkeypatch.setattr(main_window, "SettingsDialog", FakeDialog)
+
+
+def test_color_and_stars_change_without_restarting(library, fetcher, settings, monkeypatch):
+    window = MainWindow(library, fetcher, settings)
+    many = len(window.carousel._stars)
+    assert ACCENTS["green"].color not in window.centralWidget().styleSheet()
+
+    choose(monkeypatch, Preferences(accent="green", stars="few"))
+    window._open_settings()
+    assert accent() == ACCENTS["green"]
+    assert ACCENTS["green"].color in window.centralWidget().styleSheet()
+    assert 0 < len(window.carousel._stars) < many
+
+    choose(monkeypatch, Preferences(stars="none"))
+    window._open_settings()
+    assert window.carousel._stars == []
+    assert MainWindow(library, fetcher, settings).carousel._stars == []  # è salvato
+
+
+@pytest.mark.parametrize(("choice", "duration"), [("full", 6000), ("short", 2500), ("off", None)])
+def test_length_of_the_intro(library, fetcher, settings, choice, duration):
+    settings.setValue("intro", choice)
+    window = MainWindow(library, fetcher, settings)
+    window.play_intro()
+    assert window.intro.isHidden() is (duration is None)
+    assert window.carousel._stars_timer.isActive() is (duration is None)
+    if duration:
+        assert window.intro._animation.duration() == duration
 
 
 @pytest.fixture

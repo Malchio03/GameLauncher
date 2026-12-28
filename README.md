@@ -29,6 +29,7 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 - Ricerca, modifica e rimozione dei giochi (i file del gioco non vengono mai toccati)
 - Animazione iniziale con un pianeta di stelle
 - Interfaccia in italiano e in inglese: segue la lingua del sistema, oppure la scegli in **Impostazioni**
+- Colore, stelle e animazione iniziale da personalizzare in **Impostazioni**
 - Nessun account: la libreria resta sul tuo computer
 
 ![Animazione iniziale](docs/intro.png)
@@ -138,6 +139,7 @@ My desktop was full of `.exe` files, and my games were split between Steam and E
 - **Categories** view, with your games grouped by genre (from Steam), your own categories, favorites, games to finish and Steam games that need an update
 - Search, edit and remove games (the game's own files are never touched)
 - Opening animation with a planet made of stars
+- Color, stars and opening animation can be changed in **Settings**
 - No account: your library stays on your computer
 
 The interface is available in English and Italian.

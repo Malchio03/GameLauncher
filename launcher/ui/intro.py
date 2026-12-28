@@ -58,12 +58,12 @@ class Intro(QWidget):
         self._animation.valueChanged.connect(self._set_progress)
         self._animation.finished.connect(self._finish)
 
-    def start(self) -> None:
+    def start(self, duration: int = DURATION_MS) -> None:
         self._skipped = False
         self.show()
         self.raise_()
         self.setFocus()
-        self._animate(0.0, DURATION_MS)
+        self._animate(0.0, duration)
 
     def skip(self) -> None:
         """Percorre in fretta ciò che resta, senza stacchi bruschi."""

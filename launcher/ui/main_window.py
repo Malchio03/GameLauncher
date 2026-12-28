@@ -19,10 +19,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from launcher.i18n import AUTOMATIC, set_language, tr
+from launcher.i18n import set_language, tr
 from launcher.models import Game, unique_categories
 from launcher.platforms import LaunchError, launch_game
 from launcher.playtime import Playtime, PlaytimeError, read_playtime
+from launcher.preferences import load_preferences, save_preferences
 from launcher.storage import LibraryError, load_games, save_games
 from launcher.stores import (
     STEAM_DOWNLOADS,
@@ -39,45 +40,16 @@ from launcher.ui.game_dialog import GameDialog
 from launcher.ui.genre_fetcher import GenreFetcher
 from launcher.ui.icons import home_icon
 from launcher.ui.import_dialog import ImportDialog
-from launcher.ui.intro import Intro
+from launcher.ui.intro import DURATION_MS, Intro
 from launcher.ui.key_hints import Hint, Key, KeyHints
 from launcher.ui.library_view import ALL, LibraryView
 from launcher.ui.play_tracker import PlayTracker
 from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.stars import lasting_stars
+from launcher.ui.theme import set_accent, style_sheet
 
+INTRO_MS = {"full": DURATION_MS, "short": 2500}  # "off" non c'è: niente animazione
 STOP_WAIT_MS = 10_000  # quanto si aspetta che un gioco si chiuda da solo
-
-STYLE = """
-#content { background: black; }
-#content QLabel { color: #9a9a9a; font-size: 13px; }
-#content QLabel#heading { color: white; font-size: 22px; }
-#content QLineEdit, #content QPushButton {
-    background: #1c1c1c; color: white; border: 1px solid #3a3a3a;
-    border-radius: 14px; padding: 6px 14px; font-size: 13px;
-}
-#content QLineEdit:focus, #content QPushButton:focus { border-color: #5b9dff; }
-#content QPushButton:hover { background: #2c2c2c; }
-#content QPushButton#back { font-size: 18px; padding: 2px 14px 5px; }
-#content QPushButton#home { padding: 6px 13px; }
-#content QPushButton#play { background: white; color: black; border-color: white; }
-#content QPushButton#play:hover { background: #d8d8d8; }
-#content QPushButton#play:focus { border-color: #5b9dff; }
-#content QLabel#gameName { color: white; font-size: 32px; }
-#content QLabel#gameTags { font-size: 14px; }
-#content QLabel#gameHours { color: white; font-size: 18px; }
-#content QLabel#gameValue { color: white; }
-#sidebar { background: #0c0c0c; color: #c8c8c8; border: none; padding: 4px 10px; font-size: 14px; }
-#sidebar::item { padding: 7px 6px; border: none; }
-#sidebar::item:selected { background: #262626; color: white; }
-#gridArea, #gridArea > QWidget > QWidget { background: black; }
-#gridArea QScrollBar:vertical, #sidebar QScrollBar:vertical { background: black; width: 10px; }
-#gridArea QScrollBar::handle:vertical, #sidebar QScrollBar::handle:vertical { background: #3a3a3a; border-radius: 5px; min-height: 30px; }
-#gridArea QScrollBar::add-line, #gridArea QScrollBar::sub-line,
-#sidebar QScrollBar::add-line, #sidebar QScrollBar::sub-line { height: 0; }
-#gridArea QScrollBar::add-page, #gridArea QScrollBar::sub-page,
-#sidebar QScrollBar::add-page, #sidebar QScrollBar::sub-page { background: none; }
-"""
 
 
 class MainWindow(QMainWindow):
@@ -100,6 +72,7 @@ class MainWindow(QMainWindow):
         self._read_playtime = read_playtime
         self._fetcher = cover_fetcher
         self._settings = settings
+        self._preferences = load_preferences(settings)
         self._fetcher.found.connect(self._on_cover_found)
         self._fetcher.failed.connect(self._on_cover_failed)
         self._genre_fetcher = genre_fetcher
@@ -193,7 +166,6 @@ class MainWindow(QMainWindow):
 
         content = QWidget()
         content.setObjectName("content")
-        content.setStyleSheet(STYLE)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 18, 0, 14)  # il carosello arriva ai bordi
         layout.addLayout(top_bar)
@@ -205,11 +177,9 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence.StandardKey.FullScreen, self, self._toggle_full_screen)
 
         self.intro = Intro(self)
-        self.intro.finished.connect(self.carousel.setFocus)
-        # Alcune stelle dell'intro restano a fluttuare dietro le copertine.
-        self.carousel.set_stars(lasting_stars(self.intro.stars()))
-        self.intro.finished.connect(self.carousel.float_stars)
+        self.intro.finished.connect(self._on_intro_finished)
         self.intro.hide()
+        self._apply_look()
 
         self._retranslate()
         self._show_home()
@@ -218,8 +188,16 @@ class MainWindow(QMainWindow):
             self._request_genres(game)
 
     def play_intro(self) -> None:
+        duration = INTRO_MS.get(self._preferences.intro)
+        if duration is None:
+            self._on_intro_finished()
+            return
         self.intro.setGeometry(self.rect())
-        self.intro.start()
+        self.intro.start(duration)
+
+    def _on_intro_finished(self) -> None:
+        self.carousel.setFocus()
+        self.carousel.float_stars()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -389,18 +367,20 @@ class MainWindow(QMainWindow):
             super().keyPressEvent(event)
 
     def _open_settings(self) -> None:
-        current = self._settings.value("language", AUTOMATIC)
-        dialog = SettingsDialog(self, current)
-        if not dialog.exec() or dialog.language() == current:
+        old = self._preferences
+        dialog = SettingsDialog(self, old)
+        if not dialog.exec() or dialog.preferences() == old:
             return
-        self._settings.setValue("language", dialog.language())
-        self._settings.sync()  # scrive subito, così un errore si scopre ora
-        set_language(dialog.language())
-        self._retranslate()
-        # I messaggi sulle copertine sono già scritti: si rifà la ricerca.
-        for game in [game for game in self._games if game.id in self._notes]:
-            self._request_cover(game)
-        if self._settings.status() != QSettings.Status.NoError:
+        new = self._preferences = dialog.preferences()
+        saved = save_preferences(self._settings, new)
+        self._apply_look()
+        if new.language != old.language:
+            set_language(new.language)
+            self._retranslate()
+            # I messaggi sulle copertine sono già scritti: si rifà la ricerca.
+            for game in [game for game in self._games if game.id in self._notes]:
+                self._request_cover(game)
+        if not saved:
             QMessageBox.warning(
                 self,
                 tr("Salvataggio non riuscito"),
@@ -409,6 +389,13 @@ class MainWindow(QMainWindow):
                     path=self._settings.fileName(),
                 ),
             )
+
+    def _apply_look(self) -> None:
+        """Colore e stelle, subito e senza riavviare."""
+        set_accent(self._preferences.accent)
+        self.centralWidget().setStyleSheet(style_sheet())
+        # Alcune stelle dell'intro restano a fluttuare dietro le copertine.
+        self.carousel.set_stars(lasting_stars(self.intro.stars(), self._preferences.stars))
 
     def _refresh(self) -> None:
         """Aggiorna le due viste con i giochi che corrispondono alla ricerca."""

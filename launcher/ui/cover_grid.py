@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QWidget
 
 from launcher.models import Game
 from launcher.ui.covers import cover_pixmap
+from launcher.ui.theme import accent
 
 TILE = QSize(150, 225)  # la copertina
 NAME_HEIGHT = 30
@@ -162,7 +163,7 @@ class CoverGrid(QWidget):
 
         painter.setFont(_font(13, bold=True))
         for heading in self._headings:
-            painter.setPen(QColor("white" if heading is self._hovered else "#9a9a9a"))
+            painter.setPen(QColor(accent().color if heading is self._hovered else "#9a9a9a"))
             painter.drawText(heading.rect, Qt.AlignmentFlag.AlignVCenter, heading.text)
 
         painter.setFont(_font(13))
@@ -174,7 +175,7 @@ class CoverGrid(QWidget):
     def _paint_cell(self, painter: QPainter, cell: Cell, current: bool) -> None:
         painter.drawPixmap(cell.rect.topLeft(), self._pixmap(cell.game))
         if current:
-            color = QColor("white") if self.hasFocus() else QColor("#5a5a5a")
+            color = QColor(accent().color) if self.hasFocus() else QColor("#5a5a5a")
             painter.setPen(QPen(color, 2))
             painter.drawRect(cell.rect.adjusted(-3, -3, 3, 3))
         painter.setPen(QColor("white") if current else QColor("#c8c8c8"))
