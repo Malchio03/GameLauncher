@@ -14,7 +14,9 @@ from launcher.steam import normalize
 
 STEAM_URL = "steam://rungameid/"
 STEAM_DOWNLOADS = "steam://nav/downloads"
+STEAM_UNINSTALL = "steam://uninstall/"
 EPIC_URL = "com.epicgames.launcher://apps/"
+EPIC_LIBRARY = "com.epicgames.launcher://store/library"
 
 # Nei file di Steam: "chiave"  "valore", dove \" e \\ sono caratteri protetti.
 _PAIR = re.compile(r'"((?:[^"\\]|\\.)*)"[ \t]+"((?:[^"\\]|\\.)*)"')
@@ -175,6 +177,17 @@ def store_name(executable: str) -> str | None:
     """Il negozio che avvia il gioco, o None se è un file qualsiasi."""
     store = _target(executable).partition(":")[0]
     return {"steam": "Steam", "epic": "Epic Games"}.get(store)
+
+
+def uninstall_address(executable: str) -> str | None:
+    """Dove si disinstalla il gioco, o None se non viene da un negozio.
+
+    Steam ha un indirizzo per ogni gioco; Epic no, quindi si apre la sua libreria.
+    """
+    app_id = steam_app_id(executable)
+    if app_id is not None:
+        return f"{STEAM_UNINSTALL}{app_id}"
+    return EPIC_LIBRARY if store_name(executable) == "Epic Games" else None
 
 
 def steam_game_folder(executable: str, steam: Path | None = None) -> Path | None:

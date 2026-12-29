@@ -27,6 +27,7 @@ Avevo il desktop pieno di `.exe` e i giochi divisi tra Steam ed Epic Games. Per 
 - **Scheda del gioco** con le ore totali e l'ultima partita: quelle di Steam, o misurate dal launcher per Epic e `.exe`, e un pulsante per fermare il gioco
 - Vista **Categorie**, con i giochi divisi per genere (preso da Steam), le tue categorie, i preferiti, i giochi da finire e quelli Steam da aggiornare
 - Ricerca, modifica e rimozione dei giochi (i file del gioco non vengono mai toccati)
+- **Disinstallazione** con il cestino rosso, o dalla scheda del gioco: la fa Steam, Epic Games o Windows, e il launcher non cancella mai file
 - Animazione iniziale con un pianeta di stelle
 - Interfaccia in italiano e in inglese: segue la lingua del sistema, oppure la scegli in **Impostazioni**
 - **Sei temi**, più colore dei pulsanti, quantità di stelle e durata dell'animazione iniziale, in **Impostazioni**
@@ -91,7 +92,8 @@ python3 -m venv .venv
 | Invio o doppio clic | Avvia |
 | I, o l'icona «i» in basso | Apri la scheda del gioco |
 | Icona con la freccia in basso | Apri i download di Steam: un punto avvisa se ci sono giochi da aggiornare |
-| Tasto destro | Avvia, scheda, preferiti, da finire, modifica, rimuovi |
+| Cestino rosso in basso | Disinstalla il gioco, dopo una conferma |
+| Tasto destro | Avvia, scheda, preferiti, da finire, modifica, disinstalla, rimuovi |
 | Clic sul titolo di una categoria | Scorri solo i suoi giochi |
 | Esc | Torna indietro |
 | Ctrl+F (Cmd+F su Mac) | Cerca |
@@ -150,6 +152,7 @@ My desktop was full of `.exe` files, and my games were split between Steam and E
 - **Game details** with total time and last session: Steam's own, or measured by the launcher for Epic and `.exe` games, and a button to stop the game
 - **Categories** view, with your games grouped by genre (from Steam), your own categories, favorites, games to finish and Steam games that need an update
 - Search, edit and remove games (the game's own files are never touched)
+- **Uninstall** with the red trash can, or from the game details: Steam, Epic Games or Windows does it, and the launcher never deletes files
 - Opening animation with a planet made of stars
 - **Six themes**, plus button color, number of stars and length of the opening animation, in **Settings**
 - Short sounds when you browse, open a view or launch a game: turn them off in **Settings**
@@ -215,7 +218,8 @@ python3 -m venv .venv
 | Enter or double click | Launch |
 | I, or the “i” icon at the bottom | Open the game details |
 | Arrow icon at the bottom | Open Steam downloads: a dot tells you when games need an update |
-| Right click | Launch, details, favorites, to finish, edit, remove |
+| Red trash can at the bottom | Uninstall the game, after a confirmation |
+| Right click | Launch, details, favorites, to finish, edit, uninstall, remove |
 | Click a category's title | Browse only its games |
 | Esc | Go back |
 | Ctrl+F (Cmd+F on Mac) | Search |

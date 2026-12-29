@@ -3,14 +3,14 @@ import re
 import pytest
 from PySide6.QtGui import QColor
 
-from launcher.ui.theme import ACCENTS, THEMES, set_accent, style_sheet, white
+from launcher.ui.theme import ACCENTS, THEMES, WINDOWS_STYLE, set_accent, style_sheet, white
 
 
 @pytest.mark.parametrize("name", ACCENTS)
 def test_every_color_is_readable_and_complete(name):
     set_accent(name)
     # Nessun segnaposto rimasto: Qt ignorerebbe la regola senza avvisare.
-    assert not re.search(r"\b(ACCENT|ON_ACCENT|HOVER|FOCUS)\b", style_sheet())
+    assert not re.search(r"\b(ACCENT|ON_ACCENT|HOVER|FOCUS|DANGER)\b", style_sheet() + WINDOWS_STYLE)
     chosen = ACCENTS[name]
     assert chosen.focus_on_color != chosen.color
     assert contrast("#000000", chosen.hover) >= 4.5

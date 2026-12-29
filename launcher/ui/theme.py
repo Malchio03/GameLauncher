@@ -23,6 +23,7 @@ class Accent:
 
 
 _BLUE = "#5b9dff"
+DANGER = "#ff6b6b"  # le azioni che cancellano qualcosa
 ACCENTS = {
     # Un bordo bianco su un pulsante bianco non si vedrebbe: qui resta blu.
     "white": Accent("#ffffff", focus=_BLUE, focus_on_color=_BLUE),
@@ -30,7 +31,7 @@ ACCENTS = {
     "green": Accent("#4cc38a", focus="#4cc38a", focus_on_color="#ffffff"),
     "purple": Accent("#a78bfa", focus="#a78bfa", focus_on_color="#ffffff"),
     "orange": Accent("#ff9f45", focus="#ff9f45", focus_on_color="#ffffff"),
-    "red": Accent("#ff6b6b", focus="#ff6b6b", focus_on_color="#ffffff"),
+    "red": Accent(DANGER, focus=DANGER, focus_on_color="#ffffff"),
 }
 
 
@@ -98,6 +99,7 @@ _STYLE = """
 #content QPushButton#play { background: ACCENT; color: black; border-color: ACCENT; }
 #content QPushButton#play:hover { background: HOVER; }
 #content QPushButton#play:focus { border-color: ON_ACCENT; }
+#content QPushButton#danger { color: DANGER; }
 #content QLabel#gameName { color: white; font-size: 32px; }
 #content QLabel#gameTags { font-size: 14px; }
 #content QLabel#gameHours { color: white; font-size: 18px; }
@@ -115,6 +117,25 @@ _STYLE = """
 """
 
 
+# Gli avvisi e il menu sono finestre a parte: lo stile di #content non li raggiunge.
+WINDOWS_STYLE = """
+QMessageBox, QMenu { background: #1c1d21; }
+QMessageBox QLabel { color: rgba(255, 255, 255, 190); font-size: 13px; font-weight: normal; }
+QMessageBox QLabel#qt_msgbox_informativelabel { padding-bottom: 12px; }
+QMessageBox QLabel#qt_msgbox_label { color: white; font-size: 16px; padding-bottom: 2px; }
+QMessageBox QPushButton {
+    background: #33353b; color: white; border: 1px solid #45474e;
+    border-radius: 14px; padding: 6px 16px; font-size: 13px;
+}
+QMessageBox QPushButton:hover { background: #43454c; }
+QMessageBox QPushButton:focus { border-color: FOCUS; }
+QMessageBox QPushButton#danger { color: DANGER; }
+QMenu { color: white; border: 1px solid #45474e; padding: 6px; font-size: 13px; }
+QMenu::item { padding: 6px 18px; border-radius: 6px; }
+QMenu::item:selected { background: #33353b; }
+""".replace("FOCUS", _BLUE).replace("DANGER", DANGER)
+
+
 def style_sheet() -> str:
     """Lo stile della finestra con il colore attuale."""
     return (
@@ -122,4 +143,5 @@ def style_sheet() -> str:
         .replace("ACCENT", _current.color)
         .replace("HOVER", _current.hover)
         .replace("FOCUS", _current.focus)
+        .replace("DANGER", DANGER)
     )

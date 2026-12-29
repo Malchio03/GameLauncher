@@ -11,13 +11,13 @@ APP_ICON = Path(__file__).parent.parent / "assets" / "icon.ico"
 SIZE = 72  # più grande di come si vede, così resta nitida su ogni schermo
 
 
-def _icon(draw: Callable[[QPainter], None]) -> QIcon:
+def _icon(draw: Callable[[QPainter], None], color: str = "white") -> QIcon:
     pixmap = QPixmap(SIZE, SIZE)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(SIZE / 18, SIZE / 18)  # le coordinate sotto vanno da 0 a 18
-    pen = QPen(QColor("white"), 1.6)
+    pen = QPen(QColor(color), 1.6)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     painter.setPen(pen)
@@ -62,3 +62,18 @@ def download_icon(dot: str | None = None) -> QIcon:
             painter.drawEllipse(QPointF(14.6, 3.4), 3, 3)
 
     return _icon(draw)
+
+
+def trash_icon(color: str) -> QIcon:
+    def draw(painter: QPainter) -> None:
+        painter.drawLine(QPointF(2.5, 4.8), QPointF(15.5, 4.8))  # coperchio
+        painter.drawPolyline(  # maniglia
+            [QPointF(6.5, 4.8), QPointF(6.5, 2.2), QPointF(11.5, 2.2), QPointF(11.5, 4.8)]
+        )
+        painter.drawPolyline(  # secchio
+            [QPointF(4, 4.8), QPointF(4.8, 15.8), QPointF(13.2, 15.8), QPointF(14, 4.8)]
+        )
+        painter.drawLine(QPointF(7.4, 8), QPointF(7.4, 12.6))
+        painter.drawLine(QPointF(10.6, 8), QPointF(10.6, 12.6))
+
+    return _icon(draw, color)

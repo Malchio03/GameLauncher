@@ -13,6 +13,7 @@ from launcher.stores import (
     find_installed,
     steam_game_folder,
     steam_updates,
+    uninstall_address,
     find_steam_games,
     only_new,
     steam_app_id,
@@ -164,6 +165,18 @@ def test_steam_app_id():
     assert steam_app_id("steam://rungameid/620") == 620
     assert steam_app_id(EPIC_ADDRESS) is None
     assert steam_app_id("C:/steam/gioco.exe") is None
+
+
+@pytest.mark.parametrize(
+    "executable, address",
+    [
+        ("steam://rungameid/620", "steam://uninstall/620"),
+        (EPIC_ADDRESS, "com.epicgames.launcher://store/library"),
+        ("C:/gioco.exe", None),
+    ],
+)
+def test_uninstall_address(executable, address):
+    assert uninstall_address(executable) == address
 
 
 def test_steam_folder_of_a_game(tmp_path):

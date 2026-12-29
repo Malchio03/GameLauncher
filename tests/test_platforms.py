@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from launcher import platforms
-from launcher.platforms import LaunchError, launch_game
+from launcher.platforms import WINDOWS_APPS, LaunchError, launch_game
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def test_windows_starts_the_game_in_its_own_folder(executable, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "address", ["steam://rungameid/620", "com.epicgames.launcher://apps/a%3Ab%3Ac?x=1"]
+    "address", ["steam://rungameid/620", "com.epicgames.launcher://apps/a%3Ab%3Ac?x=1", WINDOWS_APPS]
 )
 def test_store_address_is_opened_unchanged(address, monkeypatch):
     calls = []
@@ -49,9 +49,10 @@ def test_store_address_is_opened_unchanged(address, monkeypatch):
     assert calls == [address]
 
 
-def test_other_addresses_are_refused():
+@pytest.mark.parametrize("address", ["https://example.com", "ms-settings:display"])
+def test_other_addresses_are_refused(address):
     with pytest.raises(LaunchError, match="File non trovato"):
-        launch_game("https://example.com")
+        launch_game(address)
 
 
 def test_windows_error_becomes_a_launch_error(executable, monkeypatch):

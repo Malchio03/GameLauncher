@@ -12,6 +12,7 @@ from launcher.i18n import tr
 
 # Gli unici indirizzi accettati: un indirizzo qualsiasi potrebbe aprire altri programmi.
 STORE_ADDRESSES = ("steam://", "com.epicgames.launcher://")
+WINDOWS_APPS = "ms-settings:appsfeatures"  # l'elenco delle app installate
 
 
 class LaunchError(Exception):
@@ -20,7 +21,7 @@ class LaunchError(Exception):
 
 def launch_game(executable: str) -> None:
     """Avvia il gioco e ritorna subito, senza aspettare che venga chiuso."""
-    if executable.lower().startswith(STORE_ADDRESSES):
+    if executable.lower().startswith(STORE_ADDRESSES) or executable == WINDOWS_APPS:
         _start(executable, None)
         return
     path = Path(executable)

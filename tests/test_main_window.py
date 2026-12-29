@@ -144,9 +144,7 @@ def test_added_game_is_saved_selected_and_gets_its_cover(library, fetcher, setti
 
 def test_late_cover_is_ignored_if_the_game_was_removed(library, fetcher, settings, monkeypatch):
     save_games(library, [DOOM, ZELDA])
-    monkeypatch.setattr(
-        QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
-    )
+    monkeypatch.setattr(main_window, "confirm", lambda *args: True)
     window = MainWindow(library, fetcher, settings)
     window._remove_game(ZELDA)
 
@@ -183,14 +181,14 @@ def test_deleted_download_is_requested_again(library, fetcher, settings):
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        (QMessageBox.StandardButton.Yes, [CELESTE]),
-        (QMessageBox.StandardButton.No, [DOOM, CELESTE]),
+        (True, [CELESTE]),
+        (False, [DOOM, CELESTE]),
     ],
 )
 def test_game_is_removed_only_after_confirmation(
     library, fetcher, settings, monkeypatch, answer, expected
 ):
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
+    monkeypatch.setattr(main_window, "confirm", lambda *args: answer)
     window = MainWindow(library, fetcher, settings)
 
     window._remove_game(DOOM)
@@ -600,9 +598,9 @@ def test_stop_asks_first_and_forces_only_if_needed(
     tmp_path, library, fetcher, settings, sorted_library, monkeypatch
 ):
     running, asked, questions = {}, [], []
-    answers = [QMessageBox.StandardButton.No, *[QMessageBox.StandardButton.Yes] * 2]
+    answers = [False, True, True]
     monkeypatch.setattr(
-        QMessageBox, "question", lambda *args: questions.append(args[2]) or answers.pop(0)
+        main_window, "confirm", lambda *args: questions.append(args[2]) or answers.pop(0)
     )
     monkeypatch.setattr(
         main_window.QTimer, "singleShot", lambda _, __, later: waiting.append(later)
@@ -946,3 +944,147 @@ def test_icons_and_hints_fit_the_smallest_window(library, fetcher, settings, lan
     window._show_library()
     window.grab()  # calcola le posizioni
     assert window.hints.width() >= window.hints.sizeHint().width() - MARGIN
+
+
+# --- disinstallazione -----------------------------------------------------
+
+PORTAL = Game(name="Portal 2", executable="steam://rungameid/620", cover="/mie/portal.png")
+FORTNITE = Game(
+    name="Fortnite",
+    executable="com.epicgames.launcher://apps/a%3Ab%3AFortnite?action=launch",
+    cover="/mie/fortnite.png",
+)
+
+
+class Uninstaller:
+    """Una finestra con risposte, avvii e giochi installati simulati."""
+
+    def __init__(self, library, fetcher, settings, monkeypatch, **options):
+        save_games(library, [DOOM, FORTNITE, PORTAL])
+        self.installed = {game.executable for game in (DOOM, FORTNITE, PORTAL)}
+        self.launched, self.questions, self.messages = [], [], []
+        self.answer = True
+        monkeypatch.setattr(main_window, "confirm", self._ask)
+        for kind in ("information", "warning"):
+            monkeypatch.setattr(QMessageBox, kind, lambda *args: self.messages.append(args[2]))
+        options.setdefault("launch", self.launched.append)
+        self.window = MainWindow(
+            library,
+            fetcher,
+            settings,
+            read_playtime=lambda _: None,
+            locate=lambda executable: Path("/x") if executable in self.installed else None,
+            **options,
+        )
+        self.active = True
+        monkeypatch.setattr(self.window, "isActiveWindow", lambda: self.active)
+
+    def _ask(self, *args):
+        self.questions.append(args[2])
+        return self.answer
+
+    def check(self, times=1):
+        for _ in range(times):
+            self.window._check_uninstalled()
+
+
+@pytest.fixture
+def uninstaller(library, fetcher, settings, monkeypatch):
+    return Uninstaller(library, fetcher, settings, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "game, address, words",
+    [
+        (PORTAL, "steam://uninstall/620", "Steam ti chiederà"),
+        (FORTNITE, "com.epicgames.launcher://store/library", "tre puntini"),
+        (DOOM, "ms-settings:appsfeatures", "app di Windows"),
+    ],
+)
+def test_uninstall_asks_first_and_opens_the_right_place(uninstaller, game, address, words):
+    uninstaller.answer = False
+    uninstaller.window._uninstall_game(game)
+    assert f"Sei sicuro di voler disinstallare «{game.name}»?" in uninstaller.questions[0]
+    assert words in uninstaller.questions[0]
+    assert uninstaller.launched == []
+    assert not uninstaller.window._uninstall_timer.isActive()
+
+    uninstaller.answer = True
+    uninstaller.window._uninstall_game(game)
+    assert uninstaller.launched == [address]
+    assert uninstaller.window._uninstall_timer.isActive()
+
+
+def test_uninstall_buttons_act_on_the_shown_game(uninstaller):
+    window = uninstaller.window
+    uninstaller.answer = False
+    window.carousel.select(2)
+    window.uninstall_button.click()
+    window._open_details(FORTNITE)
+    assert window.uninstall_button.isHidden()  # nella scheda c'è l'altro
+    window.details.uninstall_button.click()
+    assert ["Portal" in uninstaller.questions[0], "Fortnite" in uninstaller.questions[1]] == [
+        True,
+        True,
+    ]
+
+
+def test_an_uninstalled_game_can_leave_the_library(uninstaller, library):
+    window = uninstaller.window
+    window._open_details(PORTAL)
+    window.details.uninstall_button.click()
+    uninstaller.check(3)
+    assert len(uninstaller.questions) == 1  # è ancora installato
+
+    uninstaller.installed.remove(PORTAL.executable)
+    uninstaller.active = False
+    uninstaller.check(3)
+    assert len(uninstaller.questions) == 1  # l'utente è ancora in Steam
+
+    uninstaller.active = True
+    uninstaller.check()
+    assert len(uninstaller.questions) == 1  # una volta sola non basta
+    uninstaller.check()
+    assert "non risulta installato" in uninstaller.questions[1]
+    assert [game.name for game in load_games(library)] == ["Doom", "Fortnite"]
+    assert window.views.currentWidget() is window.carousel
+    assert not window._uninstall_timer.isActive()
+
+
+def test_an_uninstalled_game_can_stay_in_the_library(uninstaller, library):
+    uninstaller.window._uninstall_game(PORTAL)
+    uninstaller.installed.clear()
+    uninstaller.answer = False
+    uninstaller.check(5)
+    assert len(uninstaller.questions) == 2  # lo chiede una volta sola
+    assert len(load_games(library)) == 3
+
+
+def test_waiting_for_an_uninstall_ends(uninstaller):
+    uninstaller.window._uninstall_game(PORTAL)
+    uninstaller.check(main_window.UNINSTALL_CHECKS)
+    assert not uninstaller.window._uninstall_timer.isActive()
+
+
+def test_a_game_already_missing_only_leaves_the_library(uninstaller, library):
+    uninstaller.installed.clear()
+    uninstaller.window._uninstall_game(PORTAL)
+    assert uninstaller.launched == []
+    assert PORTAL not in load_games(library)
+
+
+def test_a_running_game_is_not_uninstalled(uninstaller, monkeypatch):
+    monkeypatch.setattr(uninstaller.window, "_is_playing", lambda _: True)
+    uninstaller.window._uninstall_game(PORTAL)
+    assert uninstaller.launched == uninstaller.questions == []
+    assert "Prima chiudi" in uninstaller.messages[0]
+
+
+def test_uninstall_error_is_shown(library, fetcher, settings, monkeypatch):
+    def fail(_):
+        raise LaunchError("Steam non c'è")
+
+    uninstaller = Uninstaller(library, fetcher, settings, monkeypatch, launch=fail)
+    uninstaller.window._uninstall_game(PORTAL)
+    assert uninstaller.messages == ["Steam non c'è"]
+    assert not uninstaller.window._uninstall_timer.isActive()

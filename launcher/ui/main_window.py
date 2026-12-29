@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from launcher.i18n import set_language, tr
 from launcher.models import Game, unique_categories
-from launcher.platforms import LaunchError, launch_game
+from launcher.platforms import WINDOWS_APPS, LaunchError, launch_game
 from launcher.playtime import Playtime, PlaytimeError, read_playtime
 from launcher.preferences import load_preferences, save_preferences
 from launcher.storage import LibraryError, load_games, save_games
@@ -32,14 +32,17 @@ from launcher.stores import (
     only_new,
     steam_app_id,
     store_name,
+    uninstall_address,
 )
+from launcher.tracking import game_location
 from launcher.ui.backdrop import Backdrop
 from launcher.ui.carousel import Carousel
+from launcher.ui.confirm import confirm
 from launcher.ui.cover_fetcher import CoverFetcher
 from launcher.ui.details_view import DetailsView
 from launcher.ui.game_dialog import GameDialog
 from launcher.ui.genre_fetcher import GenreFetcher
-from launcher.ui.icons import details_icon, download_icon, home_icon
+from launcher.ui.icons import details_icon, download_icon, home_icon, trash_icon
 from launcher.ui.import_dialog import ImportDialog
 from launcher.ui.intro import DURATION_MS, Intro
 from launcher.ui.key_hints import Hint, Key, KeyHints
@@ -48,10 +51,19 @@ from launcher.ui.play_tracker import PlayTracker
 from launcher.ui.settings_dialog import SettingsDialog
 from launcher.ui.sounds import BACK, LAUNCH, MOVE, OPEN
 from launcher.ui.stars import lasting_stars
-from launcher.ui.theme import accent, set_accent, set_theme, style_sheet
+from launcher.ui.theme import (
+    DANGER,
+    WINDOWS_STYLE,
+    accent,
+    set_accent,
+    set_theme,
+    style_sheet,
+)
 
 INTRO_MS = {"full": DURATION_MS, "short": 2500}  # "off" non c'è: niente animazione
 STOP_WAIT_MS = 10_000  # quanto si aspetta che un gioco si chiuda da solo
+UNINSTALL_CHECK_MS = 3_000
+UNINSTALL_CHECKS = 200  # dieci minuti: poi si pensa che l'utente ci abbia ripensato
 
 
 class MainWindow(QMainWindow):
@@ -67,11 +79,13 @@ class MainWindow(QMainWindow):
         tracker: PlayTracker | None = None,  # senza, le ore non si misurano
         find_updates: Callable[[], set[int]] = set,  # id di Steam da aggiornare
         play_sound: Callable[[str], None] | None = None,  # senza, non ci sono suoni
+        locate: Callable[[str], Path | None] = game_location,
     ) -> None:
         super().__init__()
         self._library_path = library_path
         self._launch = launch
         self._sound = play_sound
+        self._locate = locate
         self._find_installed = find_installed
         self._read_playtime = read_playtime
         self._fetcher = cover_fetcher
@@ -88,11 +102,18 @@ class MainWindow(QMainWindow):
         self._find_updates = find_updates
         self._updates = find_updates()
         self._notes: dict[str, str] = {}
+        # I giochi che si stanno disinstallando, con i controlli che restano da fare.
+        self._uninstalling: dict[str, int] = {}
+        self._missing: set[str] = set()  # non trovati all'ultimo controllo
+        self._uninstall_timer = QTimer(self)
+        self._uninstall_timer.setInterval(UNINSTALL_CHECK_MS)
+        self._uninstall_timer.timeout.connect(self._check_uninstalled)
         self._games = load_games(library_path)
         # La sezione aperta nel carosello, o None se mostra tutti i giochi.
         self._section: str | None = None
 
         self.setWindowTitle("Game Launcher")
+        self.setStyleSheet(WINDOWS_STYLE)
         self.resize(1120, 680)
         self.setMinimumWidth(800)  # le icone e i comandi in basso devono starci tutti
 
@@ -144,6 +165,7 @@ class MainWindow(QMainWindow):
         self.details.to_finish_requested.connect(self._toggle_to_finish)
         self.details.update_requested.connect(self._open_downloads)
         self.details.edit_requested.connect(self._edit_game)
+        self.details.uninstall_requested.connect(self._uninstall_game)
         # La vista da cui si è aperta la scheda, per poterci tornare.
         self._before_details: QWidget = self.carousel
 
@@ -161,6 +183,8 @@ class MainWindow(QMainWindow):
         self.details_button.clicked.connect(self._open_shown_game)
         self.downloads_button = _icon_button(download_icon())
         self.downloads_button.clicked.connect(self._open_downloads)
+        self.uninstall_button = _icon_button(trash_icon(DANGER))
+        self.uninstall_button.clicked.connect(self._uninstall_shown_game)
 
         self.hints = KeyHints()
 
@@ -168,6 +192,7 @@ class MainWindow(QMainWindow):
         bottom_bar.setContentsMargins(24, 0, 0, 0)  # a destra il margine è nei comandi
         bottom_bar.addWidget(self.details_button)
         bottom_bar.addWidget(self.downloads_button)
+        bottom_bar.addWidget(self.uninstall_button)
         bottom_bar.addWidget(self.hints, stretch=1)
 
         top_bar = QHBoxLayout()
@@ -248,6 +273,8 @@ class MainWindow(QMainWindow):
         self.home_button.setToolTip(tr("Torna a tutti i giochi"))
         self.details_button.setToolTip(tr("Scheda del gioco"))
         self.details_button.setAccessibleName(tr("Scheda del gioco"))
+        self.uninstall_button.setToolTip(tr("Disinstalla il gioco"))
+        self.uninstall_button.setAccessibleName(tr("Disinstalla il gioco"))
         if self._in_details():
             self._load_playtime(self.details.game())  # anche il messaggio va tradotto
         self._refresh()
@@ -363,6 +390,7 @@ class MainWindow(QMainWindow):
         self.back_button.setVisible(not at_home)
         self.library_button.setVisible(at_home)
         self.details_button.setVisible(not in_details)
+        self.uninstall_button.setVisible(bool(self._games) and not in_details)
         self._update_downloads_button()
         for widget in (self.search_edit, self.import_button, self.add_button):
             widget.setVisible(not in_details)
@@ -495,6 +523,7 @@ class MainWindow(QMainWindow):
         if game.id in self._to_update():
             menu.addAction(tr("Apri i download di Steam"), self._open_downloads)
         menu.addAction(tr("Modifica…"), lambda: self._edit_game(game))
+        menu.addAction(tr("Disinstalla…"), lambda: self._uninstall_game(game))
         menu.addAction(tr("Rimuovi dalla libreria…"), lambda: self._remove_game(game))
         menu.exec(position)
 
@@ -516,7 +545,8 @@ class MainWindow(QMainWindow):
         question = tr(
             "Fermare {name}?\nI progressi non salvati potrebbero andare persi.", name=game.name
         )
-        if self._confirm_stop(question) and self._try_to_stop(game):
+        confirmed = confirm(self, tr("Ferma il gioco"), question, tr("Ferma"))
+        if confirmed and self._try_to_stop(game):
             QTimer.singleShot(STOP_WAIT_MS, self, lambda: self._stop_if_still_open(game))
 
     def _stop_if_still_open(self, game: Game) -> None:
@@ -533,13 +563,8 @@ class MainWindow(QMainWindow):
             name=game.name,
             programs=", ".join(sorted({path.name for path in programs.values()})),
         )
-        if self._confirm_stop(question):
+        if confirm(self, tr("Ferma il gioco"), question, tr("Forza la chiusura")):
             self._try_to_stop(game, force=True)
-
-    def _confirm_stop(self, question: str) -> bool:
-        yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
-        # Invio risponde No: si preme facilmente per sbaglio.
-        return QMessageBox.question(self, tr("Ferma il gioco"), question, yes | no, no) == yes
 
     def _try_to_stop(self, game: Game, force: bool = False) -> bool:
         try:
@@ -620,16 +645,92 @@ class MainWindow(QMainWindow):
                 self._show_details(edited)
 
     def _remove_game(self, game: Game) -> None:
-        answer = QMessageBox.question(
-            self,
-            tr("Rimuovi gioco"),
-            tr(
-                "Rimuovere «{name}» dalla libreria?\nI file del gioco non vengono toccati.",
-                name=game.name,
-            ),
+        question = tr(
+            "Rimuovere «{name}» dalla libreria?\nI file del gioco non vengono toccati.",
+            name=game.name,
         )
-        if answer == QMessageBox.StandardButton.Yes:
+        if confirm(self, tr("Rimuovi gioco"), question, tr("Rimuovi")):
             self._save([other for other in self._games if other.id != game.id])
+
+    # --- disinstallazione ------------------------------------------------
+
+    def _uninstall_shown_game(self) -> None:
+        if game := self._shown_game():
+            self._uninstall_game(game)
+
+    def _uninstall_game(self, game: Game) -> None:
+        """Lo chiede al negozio o a Windows: il launcher non cancella mai i file."""
+        if self._is_playing(game):
+            message = tr("Prima chiudi il gioco, poi potrai disinstallarlo.")
+            QMessageBox.information(self, tr("Disinstalla il gioco"), message)
+            return
+        store = store_name(game.executable)
+        installed = self._locate(game.executable) is not None
+        if not installed and (store or not Path(game.executable).exists()):
+            self._offer_removal(game)
+            return
+        if store == "Steam":
+            what_happens = tr("Steam ti chiederà conferma, poi cancellerà i file del gioco.")
+        elif store:
+            what_happens = tr(
+                "Si aprirà la libreria di Epic Games: lì premi i tre puntini del gioco"
+                " e scegli «Disinstalla»."
+            )
+        else:
+            what_happens = tr(
+                "Si aprirà l'elenco delle app di Windows: cerca il gioco e scegli «Disinstalla».\n"
+                "Se non c'è, non ha un programma di disinstallazione e i suoi file"
+                " vanno eliminati a mano."
+            )
+        question = tr("Sei sicuro di voler disinstallare «{name}»?", name=game.name)
+        message = f"{question}\n{what_happens}"
+        if not confirm(self, tr("Disinstalla il gioco"), message, tr("Disinstalla")):
+            return
+        try:
+            self._launch(uninstall_address(game.executable) or WINDOWS_APPS)
+        except LaunchError as error:
+            title = tr("Impossibile disinstallare {name}", name=game.name)
+            QMessageBox.warning(self, title, str(error))
+            return
+        if installed:  # altrimenti non si potrebbe sapere quando sparisce
+            self._uninstalling[game.id] = UNINSTALL_CHECKS
+            self._uninstall_timer.start()
+
+    def _check_uninstalled(self) -> None:
+        """Quando il gioco non c'è più, propone di toglierlo anche dalla libreria."""
+        if not self.isActiveWindow():
+            return  # si è ancora in Steam o in Epic: la domanda aspetta il ritorno
+        gone = []
+        for game_id in list(self._uninstalling):
+            game = next((game for game in self._games if game.id == game_id), None)
+            self._uninstalling[game_id] -= 1
+            if game and self._locate(game.executable) is None:
+                # Due volte di seguito: la prima il negozio poteva star scrivendo il file.
+                if game_id in self._missing:
+                    gone.append(game)
+                self._missing.add(game_id)
+            else:
+                self._missing.discard(game_id)
+            if game is None or game in gone or not self._uninstalling[game_id]:
+                del self._uninstalling[game_id]
+                self._missing.discard(game_id)
+        if not self._uninstalling:
+            self._uninstall_timer.stop()
+        for game in gone:
+            self._offer_removal(game)
+
+    def _offer_removal(self, game: Game) -> None:
+        question = tr(
+            "«{name}» non risulta installato.\nVuoi toglierlo anche dalla libreria?",
+            name=game.name,
+        )
+        # Qui "Annulla" farebbe pensare di annullare la disinstallazione, già avvenuta.
+        keep = tr("Tieni in libreria")
+        if not confirm(self, tr("Rimuovi gioco"), question, tr("Rimuovi"), keep):
+            return
+        if self._save([other for other in self._games if other.id != game.id]):
+            if self._in_details() and self.details.game().id == game.id:
+                self._go_back()
 
     # --- aggiornamenti ---------------------------------------------------
 

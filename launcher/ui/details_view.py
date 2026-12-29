@@ -29,6 +29,7 @@ class DetailsView(QWidget):
     to_finish_requested = Signal(object)  # gioco
     update_requested = Signal()
     edit_requested = Signal(object)  # gioco
+    uninstall_requested = Signal(object)  # gioco
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -59,6 +60,11 @@ class DetailsView(QWidget):
         )
         self.edit_button = QPushButton()
         self.edit_button.clicked.connect(lambda: self.edit_requested.emit(self._game))
+        self.uninstall_button = QPushButton()
+        self.uninstall_button.setObjectName("danger")
+        self.uninstall_button.clicked.connect(
+            lambda: self.uninstall_requested.emit(self._game)
+        )
         self.setFocusProxy(self.play_button)
 
         self._facts = QFormLayout()
@@ -81,7 +87,12 @@ class DetailsView(QWidget):
         # Senza un valore proprio erediterebbero lo spazio largo della vista.
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
-        for button in (self.play_button, self.favorite_button, self.edit_button):
+        for button in (
+            self.play_button,
+            self.favorite_button,
+            self.edit_button,
+            self.uninstall_button,  # in fondo: lontano da Avvia, per non premerlo per sbaglio
+        ):
             buttons.addWidget(button)
         buttons.addStretch()
 
@@ -155,6 +166,7 @@ class DetailsView(QWidget):
             tr("Togli dai preferiti") if game.favorite else tr("Aggiungi ai preferiti")
         )
         self.edit_button.setText(tr("Modifica…"))
+        self.uninstall_button.setText(tr("Disinstalla"))
 
     def _play_or_stop(self) -> None:
         signal = self.stop_requested if self._playing else self.launch_requested
